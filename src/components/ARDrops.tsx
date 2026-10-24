@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X, List, Compass, Loader2, Sparkles, CameraOff } from 'lucide-react';
+import { X, List, Compass, Loader2, Sparkles, CameraOff, Camera, Share2, Download } from 'lucide-react';
+import ARWeather, { useWeather, WEATHER_LABEL } from '@/components/ARWeather';
 import { supabase } from '@/lib/supabase';
 import { sfx, haptic } from '@/lib/sfx';
 import '@/ar-drops.css';
@@ -94,6 +95,48 @@ export default function ARDrops({ onClose, onCollect, orientation }: {
   const [toast, setToast] = useState<CollectResult | null>(null);
   const [burst, setBurst] = useState<{ x: number; y: number; n: number } | null>(null);
   const [celebrate, setCelebrate] = useState(0);
+  const weather = useWeather(fix?.lat, fix?.lng);
+  // ---- Photo mode: snapshot camera + buddies, then share or save ----
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [shot, setShot] = useState<{ url: string; blob: Blob } | null>(null);
+  const [flash, setFlash] = useState(0);
+  const takePhoto = useCallback(async () => {
+    const root = rootRef.current; if (!root) return;
+    sfx.whoosh(); haptic([10, 20, 10]); setFlash(Date.now());
+    const W = root.clientWidth, H = root.clientHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const c = document.createElement('canvas'); c.width = W * dpr; c.height = H * dpr;
+    const ctx = c.getContext('2d'); if (!ctx) return;
+    ctx.scale(dpr, dpr);
+    const v = videoRef.current;
+    if (v && cam === 'on' && v.videoWidth) {
+      const s = Math.max(W / v.videoWidth, H / v.videoHeight);
+      const vw = v.videoWidth * s, vh = v.videoHeight * s;
+      ctx.drawImage(v, (W - vw) / 2, (H - vh) / 2, vw, vh);
+    } else {
+      const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1b2a4a'); g.addColorStop(1, '#0c1420'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
+    const rr = root.getBoundingClientRect();
+    root.querySelectorAll<HTMLImageElement>('.arc-buddy .arc-body img').forEach((img) => {
+      const r = img.getBoundingClientRect();
+      try { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 6; ctx.drawImage(img, r.left - rr.left, r.top - rr.top, r.width, r.height); ctx.restore(); } catch { /* ignore */ }
+    });
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(0, H - 44, W, 44);
+    ctx.fillStyle = '#fff'; ctx.font = "700 15px 'DM Mono', monospace"; ctx.textBaseline = 'middle';
+    ctx.fillText('⚡ OZONE CASH QUEST', 14, H - 22);
+    ctx.textAlign = 'right'; ctx.font = "600 12px 'DM Mono', monospace";
+    ctx.fillText(weather ? `${WEATHER_LABEL[weather.kind]} ${weather.tempF}°F · ozonecashquest.io` : 'ozonecashquest.io', W - 14, H - 22);
+    c.toBlob((blob) => { if (blob) setShot({ blob, url: URL.createObjectURL(blob) }); }, 'image/jpeg', 0.9);
+  }, [cam, weather]);
+  const sharePhoto = async () => {
+    if (!shot) return;
+    const file = new File([shot.blob], 'ozone-buddy.jpg', { type: 'image/jpeg' });
+    const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+    try {
+      if (nav.share && nav.canShare?.({ files: [file] })) { await nav.share({ files: [file], title: 'Ozone Cash Quest', text: 'Walking with my buddy on Ozone Cash Quest ⚡ ozonecashquest.io' }); return; }
+    } catch { return; }
+    const a = document.createElement('a'); a.href = shot.url; a.download = 'ozone-buddy.jpg'; a.click();
+  };
+  const closeShot = () => { if (shot) URL.revokeObjectURL(shot.url); setShot(null); };
   const targetHeading = useRef<number | null>(null);
   const targetPitch = useRef(90);
   const smooth = useRef<number | null>(null);
@@ -254,16 +297,18 @@ export default function ARDrops({ onClose, onCollect, orientation }: {
   const horizon = Math.max(-0.35, Math.min(0.35, ((pitch - 90) * pxPerDeg) / (typeof window !== 'undefined' ? window.innerHeight : 800)));
 
   return (
-    <div className="ar-root">
+    <div className="ar-root" ref={rootRef}>
       <video ref={videoRef} className={`ar-video ${cam === 'on' ? 'on' : ''}`} playsInline muted autoPlay />
       {cam !== 'on' && <div className="ar-sky"><span className="ar-sky-glow" /><span className="ar-ground" /></div>}
+      <ARWeather weather={weather} />
 
       {/* top bar */}
       <div className="ar-top">
         <button className="ar-btn" onClick={close}><X size={15} /> Close</button>
         <span className="ar-chip"><Sparkles size={13} /> AR DROPS</span>
         {compassOn && <span className="ar-chip ar-heading"><Compass size={13} /> {Math.round(heading)}° {['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(heading / 45) % 8]}</span>}
-        <button className="ar-btn" style={{ marginLeft: 'auto' }} onClick={() => setShowList((s) => !s)}><List size={15} /> {showList ? 'Hide' : 'List'}</button>
+        <button className="ar-btn" style={{ marginLeft: 'auto' }} onClick={takePhoto} aria-label="Photo mode"><Camera size={15} /></button>
+        <button className="ar-btn" onClick={() => setShowList((s) => !s)}><List size={15} /> {showList ? 'Hide' : 'List'}</button>
       </div>
 
       {cam === 'off' && <div className="ar-note"><CameraOff size={13} /> Camera is off, so you're seeing the sky view. Allow camera for this site to see drops in the real world.</div>}
@@ -347,11 +392,22 @@ export default function ARDrops({ onClose, onCollect, orientation }: {
       )}
 
       {/* Walk With Me: buddies walk beside the player */}
-      <ARCompanions celebrate={celebrate} bottomOffset={geo === 'on' && fix && (showList || !compassOn) ? Math.round((typeof window !== 'undefined' ? window.innerHeight : 800) * 0.48) + 16 : 88} />
+      <ARCompanions celebrate={celebrate} weather={weather?.kind} bottomOffset={geo === 'on' && fix && (showList || !compassOn) ? Math.round((typeof window !== 'undefined' ? window.innerHeight : 800) * 0.48) + 16 : 88} />
 
       {burst && (
         <div className="ar-burst" key={burst.n} style={{ left: burst.x, top: burst.y }}>
           {Array.from({ length: 12 }).map((_, i) => <i key={i} style={{ ['--a' as string]: `${i * 30}deg` }} />)}
+        </div>
+      )}
+      {flash > 0 && <div key={flash} className="arp-flash" onAnimationEnd={() => setFlash(0)} />}
+      {shot && (
+        <div className="arp-shot" onClick={closeShot}>
+          <img src={shot.url} alt="Your AR buddy photo" onClick={(e) => e.stopPropagation()} />
+          <div className="arp-actions" onClick={(e) => e.stopPropagation()}>
+            <button className="ar-btn" onClick={sharePhoto}><Share2 size={15} /> Share</button>
+            <a className="ar-btn" href={shot.url} download="ozone-buddy.jpg"><Download size={15} /> Save</a>
+            <button className="ar-btn" onClick={closeShot}><X size={15} /> Retake</button>
+          </div>
         </div>
       )}
       {toast && <div className={`ar-toast ${toast.ok ? 'ok' : 'bad'}`} onClick={() => setToast(null)}>{toast.text}</div>}

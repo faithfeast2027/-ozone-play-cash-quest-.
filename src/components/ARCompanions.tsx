@@ -98,7 +98,7 @@ export async function requestMotionPermission() {
   if (D && typeof D.requestPermission === 'function') { try { await D.requestPermission(); } catch { /* ignore */ } }
 }
 
-export default function ARCompanions({ celebrate = 0, bottomOffset = 96 }: { celebrate?: number; bottomOffset?: number }) {
+export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather }: { celebrate?: number; bottomOffset?: number; weather?: 'clear' | 'cloud' | 'fog' | 'rain' | 'snow' | 'storm' }) {
   const reduced = useRef(prefersReducedMotion()).current;
   const [mode, setMode] = useState<Mode>(() => (read(MODE_KEY) as Mode) || 'one');
   const [sel, setSel] = useState<PersonaId>(() => (AR_BUDDIES.some((b) => b.id === read(PICK_KEY)) ? read(PICK_KEY) as PersonaId : 'ozone'));
@@ -197,6 +197,15 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96 }: { cel
     loop();
     return () => window.clearTimeout(t);
   }, [shown, walking, say]);
+
+  // buddies react to the real weather once when it loads
+  const saidWeather = useRef(false);
+  useEffect(() => {
+    if (!weather || saidWeather.current || !shown.length) return;
+    saidWeather.current = true;
+    const lines: Record<string, string> = { clear: 'Sun\'s out! Perfect walking weather.', cloud: 'Little cloudy, still a vibe.', fog: 'Spooky fog... stay close!', rain: 'It\'s raining! Watch your step out there.', snow: 'Snow day! Bundle up!', storm: 'Storm out there. Safety first, okay?' };
+    window.setTimeout(() => say(shown[0].id, lines[weather]), 2500);
+  }, [weather, shown, say]);
 
   // a drop got collected: everyone celebrates
   useEffect(() => {

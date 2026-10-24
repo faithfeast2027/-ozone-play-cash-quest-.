@@ -71,6 +71,7 @@ import Landing from '@/components/Landing';
 import InviteFriends from './components/InviteFriends';
 import FindFriends from '@/components/FindFriends';
 import LiveMap from '@/components/LiveMap';
+import { restoreCloudSave, startCloudSync } from '@/lib/cloudSave';
 import { useProgress, setProgressUser, claimQuest, claimChest, claimLevelReward, dismissLevelUp, reportGameResult, isWalkQuest, levelReward, CHEST_REWARD, type QuestIcon, type QuestView } from '@/lib/progress';
 import { LevelUpOverlay, ChestOverlay, LevelRing } from '@/components/Celebrations';
 import { SfxToggle } from '@/components/GameShell';
@@ -256,7 +257,13 @@ function App() {
   const mapRef = useRef<HTMLElement | null>(null);
 
   // ---- Daily quests + XP (local per user; rewards are non-cashable arcade sparks) ----
-  useEffect(() => { setProgressUser(session?.user.id); }, [session?.user.id]);
+  useEffect(() => {
+    // Cloud save: pull a newer save from another device before progress loads, then keep syncing.
+    restoreCloudSave(session?.user);
+    setProgressUser(session?.user.id);
+    return startCloudSync(session?.user.id);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.user.id]);
   const progress = useProgress();
   const quests = progress.quests;
   const [questError, setQuestError] = useState<string | null>(null);

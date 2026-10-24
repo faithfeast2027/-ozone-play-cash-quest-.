@@ -95,3 +95,31 @@
 @keyframes ar-pop { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }
 @keyframes ar-burst { 0% { transform: rotate(var(--a)) translateY(0) scale(1); opacity: 1; } 100% { transform: rotate(var(--a)) translateY(-120px) scale(.2); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ar-gem, .ar-gem-glow, .ar-gem-core, .ar-gem-spark, .ar-edge-arrow { animation: none; } }
+
+/* Dynamic weather + time-of-day lighting */
+.arw-light { position: absolute; inset: 0; pointer-events: none; z-index: 1; transition: background 2s; mix-blend-mode: soft-light; }
+.arw-dawn { background: linear-gradient(180deg, rgba(255, 170, 120, .45), rgba(255, 220, 180, .12) 60%, transparent); }
+.arw-day { background: none; }
+.arw-dusk { background: linear-gradient(180deg, rgba(255, 110, 80, .5), rgba(150, 60, 140, .25) 70%, rgba(40, 20, 80, .2)); }
+.arw-night { background: linear-gradient(180deg, rgba(10, 20, 70, .65), rgba(10, 10, 40, .5)); mix-blend-mode: multiply; }
+.arw-k-cloud::after, .arw-k-fog::after, .arw-k-rain::after, .arw-k-storm::after { content: ''; position: absolute; inset: 0; }
+.arw-k-cloud::after { background: rgba(140, 150, 165, .18); }
+.arw-k-fog::after { background: linear-gradient(0deg, rgba(220, 225, 230, .55), rgba(220, 225, 230, .2)); mix-blend-mode: screen; }
+.arw-k-rain::after, .arw-k-storm::after { background: rgba(60, 80, 110, .28); }
+.arw-fx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
+.arw-fx i { position: absolute; top: -10%; display: block; }
+.arw-fx-rain i { width: 1.5px; height: 18px; background: linear-gradient(transparent, rgba(200, 220, 255, .8)); animation: arw-rain linear infinite; }
+.arw-fx-snow i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, .9); animation: arw-snow linear infinite; }
+@keyframes arw-rain { to { transform: translate(-30px, 115vh); } }
+@keyframes arw-snow { 0% { transform: translate(0, 0); } 50% { transform: translate(18px, 55vh); } 100% { transform: translate(-10px, 115vh); } }
+.arw-flash { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: #fff; opacity: 0; animation: arw-flash 9s infinite; }
+@keyframes arw-flash { 0%, 92%, 100% { opacity: 0; } 93% { opacity: .55; } 94% { opacity: 0; } 95.5% { opacity: .35; } 96.5% { opacity: 0; } }
+
+/* Photo mode */
+.arp-shot { position: absolute; inset: 0; z-index: 20; background: rgba(0, 0, 0, .82); display: grid; place-items: center; padding: 18px; gap: 12px; align-content: center; animation: ar-pop .2s ease-out; }
+.arp-shot img { max-width: 100%; max-height: 68vh; border-radius: 16px; box-shadow: 0 12px 40px rgba(0, 0, 0, .6); }
+.arp-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.arp-flash { position: absolute; inset: 0; z-index: 19; background: #fff; pointer-events: none; animation: arp-flash .35s ease-out forwards; }
+@keyframes arp-flash { from { opacity: .9; } to { opacity: 0; } }
+.perf-saver .arc-fx, .perf-saver .ar-burst { display: none; }
+.arw-chip { position: absolute; top: calc(max(14px, env(safe-area-inset-top)) + 50px); right: 12px; z-index: 5; }

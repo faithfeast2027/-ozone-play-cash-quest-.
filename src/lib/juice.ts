@@ -1,8 +1,10 @@
 // Canvas helpers shared by the arcade games: DPR-aware sizing, delta-time loop, particles,
 // floating score popups, screen shake, image cache, and a few drawing utilities.
 
+import { wantsLessMotion } from '@/lib/a11y';
+
 export const prefersReducedMotion = () =>
-  typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  wantsLessMotion() || (typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 export type Stage = { ctx: CanvasRenderingContext2D; w: number; h: number; dpr: number };
 

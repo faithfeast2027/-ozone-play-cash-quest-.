@@ -1,3 +1,4 @@
+import { getA11y } from '@/lib/a11y';
 // Short synthesized game sound effects (WebAudio, no files) + haptics.
 // Separate from the calming ambience in ambient.ts; muted with the header SFX toggle.
 // Players pick a sound pack (Classic, Retro 8-bit, Soft Chime, Bubbly Pop, or Off) and a volume
@@ -186,5 +187,5 @@ export function previewSoundPack(id: SoundPackId) {
 export function unlockAudio() { audio(); }
 
 export function haptic(pattern: number | number[] = 12) {
-  try { if (on && pack !== 'off' && 'vibrate' in navigator) navigator.vibrate(pattern); } catch { /* unsupported */ }
+  try { if (on && pack !== 'off' && getA11y().haptics && 'vibrate' in navigator) navigator.vibrate(pattern); } catch { /* unsupported */ }
 }

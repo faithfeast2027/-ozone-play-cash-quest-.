@@ -1,4 +1,6 @@
-import { X, Palette, Volume2, Music2, Play, Smile, Bell, Share } from 'lucide-react';
+import { X, Palette, Volume2, Music2, Play, Smile, Bell, Share, Accessibility, Gauge, Cloud } from 'lucide-react';
+import { setA11y, useA11y } from '@/lib/a11y';
+import { saveNow } from '@/lib/cloudSave';
 import { SOUND_PACKS, previewSoundPack, setSoundPack, setSfxVolume, useSoundSettings, unlockAudio } from '@/lib/sfx';
 import { AMBIENT_TRACKS, getAmbientTrack, setAmbientTrack, type AmbientTrackId } from '@/lib/ambient';
 import { useMascotSettings, setMascotVisible, setMascotMinimized, setMascotPos, mascotSay } from '@/lib/mascot';
@@ -68,6 +70,33 @@ function NotificationsSection() {
   );
 }
 
+function A11ySection() {
+  const a = useA11y();
+  const [saved, setSaved] = useState<string | null>(null);
+  return (
+    <>
+      <section className="settings-group">
+        <strong><Accessibility size={15} /> Accessibility</strong>
+        <div className="switch-row"><span>Reduce motion<small style={{ display: 'block' }}>Calms animations, screen shake, and weather effects</small></span><Switch on={a.reduceMotion} onChange={(v) => setA11y({ reduceMotion: v })} label="Reduce motion" /></div>
+        <div className="switch-row"><span>Larger text</span><Switch on={a.largeText} onChange={(v) => setA11y({ largeText: v })} label="Larger text" /></div>
+        <div className="switch-row"><span>High contrast</span><Switch on={a.highContrast} onChange={(v) => setA11y({ highContrast: v })} label="High contrast" /></div>
+        <div className="switch-row"><span>Vibration (haptics)</span><Switch on={a.haptics} onChange={(v) => setA11y({ haptics: v })} label="Haptics" /></div>
+        <small>Buddy voices always show as on-screen captions. Turn voices off in the AR Buddies menu.</small>
+      </section>
+      <section className="settings-group">
+        <strong><Gauge size={15} /> Performance</strong>
+        <div className="switch-row"><span>Battery saver<small style={{ display: 'block' }}>Fewer particles and effects for smoother play on older phones</small></span><Switch on={a.batterySaver} onChange={(v) => setA11y({ batterySaver: v })} label="Battery saver" /></div>
+      </section>
+      <section className="settings-group">
+        <strong><Cloud size={15} /> Cloud save</strong>
+        <small>Your level, quests, and buddy progress back up to your account automatically and follow you to any device you sign in on.</small>
+        <button type="button" className="track-chip" style={{ justifySelf: 'start' }} onClick={() => { setSaved('Saving…'); saveNow().then(() => setSaved('Saved to the cloud ✓')); }}>Save now</button>
+        {saved && <small>{saved}</small>}
+      </section>
+    </>
+  );
+}
+
 export default function SettingsSheet({ theme, onTheme, ambientOn, onToggleAmbient, onClose }: Props) {
   const { pack, volume } = useSoundSettings();
   const mascot = useMascotSettings();
@@ -124,6 +153,8 @@ export default function SettingsSheet({ theme, onTheme, ambientOn, onToggleAmbie
         </section>
 
         <NotificationsSection />
+
+        <A11ySection />
 
         <section className="settings-group">
           <strong><Smile size={15} /> Ozone buddy</strong>
