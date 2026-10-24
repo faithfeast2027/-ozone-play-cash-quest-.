@@ -148,12 +148,21 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
         await playVoice(samples, male ? 0.9 : 1.2, rate);
         S.talk = 'idle'; unmuteSoon();
       };
+      setSession('play-and-record');
       await l.start(); l.muted = !S.awake; listener.current = l; setMic('on');
     } catch { setMic('denied'); }
   };
 
+  const [soundOk, setSoundOk] = useState(false);
+  const setSession = (t: string) => { try { const n = navigator as Navigator & { audioSession?: { type: string } }; if (n.audioSession) n.audioSession.type = t; } catch { /* ignore */ } };
+  // iPhone needs a real tap to unlock sound and speech; this also makes audio ignore the silent switch where supported.
+  const unlockSound = () => {
+    setSession('playback');
+    const c = audioCtx(); c.resume().catch(() => {});
+    const b = c.createBuffer(1, 1, 22050); const src = c.createBufferSource(); src.buffer = b; src.connect(c.destination); src.start();
+    snd.magic(); speakAs(buddyId, `Hi! I'm ${name}.`); setSoundOk(true);
+  };
   useEffect(() => {
-    startMic();
     return () => { listener.current?.stop(); listener.current = null; stopSpeaking(); try { recorder.current?.stop(); } catch { /* ignore */ } };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -438,7 +447,7 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
         <button onClick={onClose} aria-label="Close"><X size={18} /></button>
         <button className="tb-chip" onClick={onBack}><img src={imgSrc} alt="" /> {name}</button>
         <button className="tb-chip" onClick={() => setShowAtmo((v) => !v)}>{ATMOS.find((a) => a.id === atmo)?.emoji} Scene</button>
-        <button className={`tb-chip ${mic === 'on' ? 'ok' : ''}`} onClick={startMic} aria-label="Microphone">{mic === 'on' ? <Mic size={15} /> : <MicOff size={15} />}{mic === 'denied' ? ' Allow mic' : ''}</button>
+        <button className={`tb-chip ${mic === 'on' ? 'ok' : ''}`} onClick={startMic} aria-label="Microphone">{mic === 'on' ? <Mic size={15} /> : <MicOff size={15} />}{mic === 'denied' ? ' Allow mic' : mic === 'off' ? ' Talk' : ''}</button>
       </div>
       {rec && <div className="tb-rec">● REC {Math.floor(recSec / 60)}:{String(recSec % 60).padStart(2, '0')}</div>}
       {showAtmo && <div className="tb-atmo-pop">{ATMOS.map((a) => <button key={a.id} className={a.id === atmo ? 'on' : ''} style={{ background: a.css }} onClick={() => { if (a.id !== 'lab') prevAtmo.current = a.id; setAtmo(a.id); setShowAtmo(false); }}>{a.emoji}<small>{a.name}</small></button>)}</div>}
@@ -452,6 +461,8 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
         <button className={lab ? 'on' : ''} onClick={toggleLab} aria-label="Chemistry"><FlaskConical size={20} /><small>{lab ? 'Leave lab' : 'Lab'}</small></button>
         <button className={`tb-recbtn ${rec ? 'on' : ''}`} onClick={rec ? stopRec : startRec} aria-label="Record video">{rec ? <Square size={18} /> : <Circle size={20} />}<small>{rec ? 'Stop' : 'Record'}</small></button>
       </div>
+      {!soundOk && <button className="tb-unlock" onClick={unlockSound}>🔊 Tap to turn on sound</button>}
+      {soundOk && mic === 'off' && <p className="tb-note">Tap 🎤 at the top to talk to {name}.</p>}
       {!awake && mic === 'denied' && <p className="tb-note">Mic is blocked, so talking is off. Everything else still works.</p>}
       {video && <div className="tb-video">
         <div className="tb-video-card">
