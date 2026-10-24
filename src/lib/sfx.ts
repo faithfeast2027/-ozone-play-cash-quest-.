@@ -26,7 +26,7 @@ const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } ca
 let on = read(KEY) !== '0';
 let pack: SoundPackId = (() => { const p = read(PACK_KEY) as SoundPackId | null; return p && PACK_IDS.includes(p) ? p : 'classic'; })();
 let lastAudible: Exclude<SoundPackId, 'off'> = pack === 'off' ? 'classic' : pack;
-let volume = (() => { const v = parseFloat(read(VOL_KEY) ?? ''); return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.8; })();
+let volume = (() => { const v = parseFloat(read(VOL_KEY) ?? ''); return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1; })();
 let override: SoundPackId | null = null; // used by previews
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -57,13 +57,23 @@ export function getSfxVolume() { return volume; }
 export function setSfxVolume(v: number) {
   volume = Math.min(1, Math.max(0, v));
   write(VOL_KEY, String(volume));
-  if (master && ctx) master.gain.setTargetAtTime(0.4 * volume, ctx.currentTime, 0.02);
+  if (master && ctx) master.gain.setTargetAtTime(gainFor(volume), ctx.currentTime, 0.02);
   emit();
 }
 export function useSoundSettings() {
   useSyncExternalStore(subscribe, () => version);
   return { pack, volume, on: on && pack !== 'off' };
 }
+
+// Volume 100% is now about 3x louder than before (old ceiling was 0.4), with a limiter.
+const gainFor = (v: number) => 1.25 * v * v;
+
+// Buddy voice (speech) volume, separate from sound effects.
+const VOICE_VOL_KEY = 'ozone_voice_volume';
+let voiceVolume = (() => { const v = parseFloat(read(VOICE_VOL_KEY) ?? ''); return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1; })();
+export function getVoiceVolume() { return voiceVolume; }
+export function setVoiceVolume(v: number) { voiceVolume = Math.min(1, Math.max(0, v)); write(VOICE_VOL_KEY, String(voiceVolume)); emit(); }
+export function useVoiceVolume() { useSyncExternalStore(subscribe, () => version); return voiceVolume; }
 
 const activePack = (): SoundPackId => override ?? pack;
 
@@ -74,7 +84,10 @@ function audio(force = false) {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AC) return null;
       ctx = new AC();
-      master = ctx.createGain(); master.gain.value = 0.4 * volume; master.connect(ctx.destination);
+      master = ctx.createGain(); master.gain.value = gainFor(volume);
+      // Limiter so the louder range never clips or distorts on phone speakers.
+      const limiter = ctx.createDynamicsCompressor(); limiter.threshold.value = -8; limiter.knee.value = 6; limiter.ratio.value = 12; limiter.attack.value = 0.002; limiter.release.value = 0.12;
+      master.connect(limiter); limiter.connect(ctx.destination);
       lofi = ctx.createBiquadFilter(); lofi.type = 'lowpass'; lofi.frequency.value = 2600; lofi.Q.value = 0.4; lofi.connect(master);
     }
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});

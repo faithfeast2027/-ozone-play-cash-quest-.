@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Users, Music2, Sparkles, X, Volume2, VolumeX, ShoppingBag } from 'lucide-react';
 import { SHOP, buy, wear, useShop, itemById, wornIcon, sparkBalance, type ShopItem } from '@/lib/buddyShop';
-import { sfx, haptic, isSfxOn } from '@/lib/sfx';
+import { sfx, haptic, isSfxOn, getVoiceVolume, setVoiceVolume, useVoiceVolume, setSfxVolume, useSoundSettings, unlockAudio } from '@/lib/sfx';
 import { useA11y } from '@/lib/a11y';
 import type { PersonaId } from '@/lib/characters';
 import { reportBuddyActivity } from '@/lib/progress';
@@ -65,7 +65,7 @@ function speak(id: PersonaId, text: string) {
     const synth = window.speechSynthesis; if (!synth) return;
     synth.cancel();
     const u = new SpeechSynthesisUtterance(text.replace(/[^\w\s.,!?']/g, ''));
-    const v = VOICE[id]; u.pitch = v.pitch; u.rate = v.rate; u.volume = 0.9;
+    const v = VOICE[id]; u.pitch = v.pitch; u.rate = v.rate; u.volume = getVoiceVolume();
     const en = synth.getVoices().filter((x) => x.lang?.toLowerCase().startsWith('en'));
     if (en.length) u.voice = en[['ozone', 'volt', 'ember', 'nova'].indexOf(id) % en.length] ?? en[0];
     synth.speak(u);
@@ -155,6 +155,8 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather
   }, []);
 
   const [voiceOn, setVoiceOn] = useState(() => read(VOICE_KEY) !== '0');
+  const { volume: sfxVol, pack: sfxPack } = useSoundSettings();
+  const voiceVol = useVoiceVolume();
   const voiceRef = useRef(voiceOn); voiceRef.current = voiceOn;
   useEffect(() => () => { try { window.speechSynthesis?.cancel(); } catch { /* ignore */ } }, []);
   const say = useCallback((id: PersonaId, text: string, voice = true) => {
@@ -338,6 +340,21 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather
               {voiceOn ? <Volume2 size={14} /> : <VolumeX size={14} />} {voiceOn ? 'Voices on' : 'Voices off'}
             </button>
           </div>
+          <div className="volume-row">
+            <span>Sounds</span>
+            <input type="range" min={0} max={100} step={5} value={Math.round(sfxVol * 100)} aria-label="Buddy and game sound volume" disabled={sfxPack === 'off'}
+              onChange={(e) => { unlockAudio(); setSfxVolume(Number(e.target.value) / 100); }}
+              onPointerUp={() => sfx.pop(true)} />
+            <output>{sfxPack === 'off' ? 'Off' : `${Math.round(sfxVol * 100)}%`}</output>
+          </div>
+          <div className="volume-row">
+            <span>Voice</span>
+            <input type="range" min={0} max={100} step={5} value={Math.round(voiceVol * 100)} aria-label="Buddy voice volume" disabled={!voiceOn}
+              onChange={(e) => setVoiceVolume(Number(e.target.value) / 100)}
+              onPointerUp={() => { if (voiceOn && shown[0]) say(shown[0].id, 'How\'s this?'); }} />
+            <output>{Math.round(voiceVol * 100)}%</output>
+          </div>
+          <p className="arc-tip">Still quiet? Flip the phone's ring/silent switch off silent and turn the side volume buttons up.</p>
           <p className="arc-tip">Walk and they walk with you (and earn XP). Collect drops for big XP. Level up to unlock new dances, a sparkle trail, an aura, and their evolved form at Lv 20.</p>
         </div>
       )}
