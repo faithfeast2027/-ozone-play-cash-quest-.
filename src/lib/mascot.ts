@@ -44,7 +44,7 @@ const CHEERS: Record<CheerKind, string[]> = {
 export function mascotCheer(kind: CheerKind) { mascotSay(pick(CHEERS[kind]), kind === 'quest' || kind === 'streak' ? 'happy' : 'hype'); }
 
 export const TIP_LINES = [
-  'Tip: finish all 3 daily quests to open the bonus chest.',
+  'Tip: finish all 4 daily quests to open the bonus chest.',
   'Tip: Live Map and Walk & Earn sparks are the cash-eligible ones.',
   'Combos stack fast in Spark Run. Chain those coins!',
   'Unlock Volt, Ember, or Nova for faster runs.',

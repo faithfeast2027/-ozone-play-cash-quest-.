@@ -3,6 +3,7 @@ import { Users, Music2, Sparkles, X, Volume2, VolumeX } from 'lucide-react';
 import { sfx, haptic, isSfxOn } from '@/lib/sfx';
 import { prefersReducedMotion } from '@/lib/juice';
 import type { PersonaId } from '@/lib/characters';
+import { reportBuddyActivity } from '@/lib/progress';
 import { addXp, allBuddies, has, nextUnlock, xpToNext, MAX_LEVEL, type BuddyProgress } from '@/lib/buddyLevels';
 import '@/ar-companions.css';
 
@@ -130,7 +131,7 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96 }: { cel
   // 1 XP per 5 steps for each buddy walking with you
   const walking = useWalking(useCallback(() => {
     stepBuf.current += 1;
-    if (stepBuf.current >= 5) { stepBuf.current = 0; const ids = shownRef.current.map((b) => b.id); if (ids.length) gainXp(ids, 1); }
+    if (stepBuf.current >= 5) { stepBuf.current = 0; const ids = shownRef.current.map((b) => b.id); if (ids.length) { gainXp(ids, 1); reportBuddyActivity('steps', 5); } }
   }, [gainXp]));
   const idleSince = useRef(performance.now());
   const bubbleTimer = useRef<number | null>(null);
@@ -211,6 +212,7 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96 }: { cel
     shown.forEach((b, i) => { const d = dancesFor(lv(b.id)); window.setTimeout(() => setAct(b.id, { kind: 'dance', dance: mode === 'all' ? d[(i + Math.floor(Date.now() / 1000)) % d.length] : pick(d) }, 4200), i * 140); });
     if (shown.length) say(pick(shown).id, 'Dance break! 🕺');
     if (shown.length) gainXp(shown.map((b) => b.id), 3, true);
+    if (shown.length) reportBuddyActivity('dance');
   };
 
   const signature = (b: Buddy) => {
@@ -218,6 +220,7 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96 }: { cel
     setAct(b.id, { kind: 'move' }, 2000);
     say(b.id, pick(LINES[b.id]));
     gainXp([b.id], 2, true);
+    reportBuddyActivity('tap');
   };
 
   const choose = (m: Mode, id?: PersonaId) => {

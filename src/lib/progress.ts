@@ -15,16 +15,18 @@ export const GAME_NAMES: Record<GameId, string> = {
   livemap: 'Live Map',
 };
 
+type BuddyStats = { steps: number; taps: number; dances: number };
 type DailyStats = {
   plays: Partial<Record<GameId, number>>;
   best: Partial<Record<GameId, number>>;
   wins: Partial<Record<GameId, number>>;
+  buddy?: BuddyStats;
 };
 
 type DailyState = { date: string; stats: DailyStats; claimed: string[]; chestClaimed: boolean };
 type XpState = { xp: number; rewardedLevel: number };
 
-export type QuestIcon = 'zap' | 'coins' | 'bird' | 'star' | 'shell' | 'map' | 'compass' | 'flame';
+export type QuestIcon = 'zap' | 'coins' | 'bird' | 'star' | 'shell' | 'map' | 'compass' | 'flame' | 'footprints' | 'sparkle' | 'music';
 export type QuestDef = {
   id: string;
   title: string;
@@ -32,7 +34,7 @@ export type QuestDef = {
   total: number;
   reward: number;
   icon: QuestIcon;
-  game: GameId | 'any';
+  game: GameId | 'any' | 'walk';
   measure: (s: DailyStats) => number;
 };
 
@@ -52,6 +54,18 @@ const QUEST_POOL: QuestDef[] = [
   { id: 'variety3', title: 'Arcade Hopper', detail: 'Play 3 different games', total: 3, reward: 70, icon: 'compass', game: 'any', measure: (s) => distinctGames(s) },
   { id: 'variety5', title: 'Full Circuit', detail: 'Play 5 different games', total: 5, reward: 110, icon: 'flame', game: 'any', measure: (s) => distinctGames(s) },
 ];
+
+// Walk With Me quests: one is added to every day's board. Progress comes from the AR buddies
+// (step detection, signature taps, dance breaks) and Live Map drops, so they work without a membership.
+const b = (s: DailyStats) => s.buddy ?? { steps: 0, taps: 0, dances: 0 };
+const WALK_POOL: QuestDef[] = [
+  { id: 'walk_1k', title: 'Stroll Squad', detail: 'Walk 1,000 steps with a buddy in AR', total: 1000, reward: 70, icon: 'footprints', game: 'walk', measure: (s) => b(s).steps },
+  { id: 'walk_2500', title: 'Trailblazer', detail: 'Walk 2,500 steps with a buddy in AR', total: 2500, reward: 110, icon: 'footprints', game: 'walk', measure: (s) => b(s).steps },
+  { id: 'walk_taps', title: 'Show Off', detail: 'Tap buddies for 5 signature moves', total: 5, reward: 40, icon: 'sparkle', game: 'walk', measure: (s) => b(s).taps },
+  { id: 'walk_dance', title: 'Dance Floor', detail: 'Start 3 buddy dance breaks', total: 3, reward: 40, icon: 'music', game: 'walk', measure: (s) => b(s).dances },
+  { id: 'walk_drops2', title: 'Field Collector', detail: 'Collect 2 drops on the Live Map', total: 2, reward: 110, icon: 'map', game: 'livemap', measure: (s) => s.plays.livemap ?? 0 },
+];
+export const isWalkQuest = (q: QuestDef) => q.game === 'walk' || q.id === 'walk_drops2';
 
 export const CHEST_REWARD = 100;
 export const QUEST_XP = 50;
@@ -74,7 +88,7 @@ function hash(str: string) {
   return h >>> 0;
 }
 
-/** 3 quests per day, picked deterministically from the date; never two for the same game. */
+/** 3 arcade quests + 1 Walk With Me quest per day, picked deterministically from the date; never two for the same game. */
 export function questsForDate(date: string): QuestDef[] {
   let seed = hash(`ozone-quests-${date}`);
   const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
@@ -87,6 +101,8 @@ export function questsForDate(date: string): QuestDef[] {
     picked.push(q); games.add(q.game);
     if (picked.length === 3) break;
   }
+  const walkPool = games.has('livemap') ? WALK_POOL.filter((q) => q.game !== 'livemap') : WALK_POOL;
+  picked.push(walkPool[Math.floor(rand() * walkPool.length)]);
   return picked;
 }
 
@@ -122,7 +138,7 @@ const xpKey = () => `ozone_xp_${userId}`;
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(dailyKey()) || 'null') as DailyState | null;
-    daily = d && d.date === localDateKey() ? { ...emptyDaily(), ...d, stats: { plays: d.stats?.plays ?? {}, best: d.stats?.best ?? {}, wins: d.stats?.wins ?? {} } } : emptyDaily();
+    daily = d && d.date === localDateKey() ? { ...emptyDaily(), ...d, stats: { plays: d.stats?.plays ?? {}, best: d.stats?.best ?? {}, wins: d.stats?.wins ?? {}, buddy: d.stats?.buddy } } : emptyDaily();
   } catch { daily = emptyDaily(); }
   try {
     const x = JSON.parse(localStorage.getItem(xpKey()) || 'null') as XpState | null;
@@ -207,6 +223,15 @@ export function reportGameResult(game: GameId, score: number, won = false): RunR
   save(); emit();
   const after = snapshot.quests.filter((q) => q.done).map((q) => q.id);
   return { xpGained, level: snapshot.level, leveledUp: snapshot.level > lvBefore, questsCompleted: after.filter((id) => !before.includes(id)) };
+}
+
+/** Called by the AR buddies: steps walked together, signature-move taps, dance breaks. */
+export function reportBuddyActivity(kind: 'steps' | 'tap' | 'dance', n = 1) {
+  rollDay();
+  const cur = daily.stats.buddy ?? { steps: 0, taps: 0, dances: 0 };
+  const field = kind === 'steps' ? 'steps' : kind === 'tap' ? 'taps' : 'dances';
+  daily.stats.buddy = { ...cur, [field]: cur[field] + Math.max(0, Math.floor(n)) };
+  save(); emit();
 }
 
 // Arcade reasons the server accepts for positive rewards (non-cashable). We fall back across them
