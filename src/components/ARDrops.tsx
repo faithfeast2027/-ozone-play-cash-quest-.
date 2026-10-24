@@ -3,6 +3,7 @@ import { X, List, Compass, Loader2, Sparkles, CameraOff } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { sfx, haptic } from '@/lib/sfx';
 import '@/ar-drops.css';
+import ARCompanions from '@/components/ARCompanions';
 
 // Pokémon-Go style "AR" view for Live Map sponsored spark drops.
 // No WebXR: rear camera via getUserMedia + compass (DeviceOrientation) + GPS (watchPosition),
@@ -92,6 +93,7 @@ export default function ARDrops({ onClose, onCollect, orientation }: {
   const [collected, setCollected] = useState<Set<string>>(new Set());
   const [toast, setToast] = useState<CollectResult | null>(null);
   const [burst, setBurst] = useState<{ x: number; y: number; n: number } | null>(null);
+  const [celebrate, setCelebrate] = useState(0);
   const targetHeading = useRef<number | null>(null);
   const targetPitch = useRef(90);
   const smooth = useRef<number | null>(null);
@@ -237,6 +239,7 @@ export default function ARDrops({ onClose, onCollect, orientation }: {
     say(r);
     if (r.ok) {
       setCollected((s) => new Set(s).add(p.drop.id));
+      setCelebrate((c) => c + 1);
       sfx.claim(); window.setTimeout(() => sfx.coin(4), 120); window.setTimeout(() => sfx.ching(), 260);
       haptic([20, 40, 30]);
       setBurst({ x: at?.x ?? window.innerWidth / 2, y: at?.y ?? window.innerHeight / 2, n: Date.now() });
@@ -342,6 +345,9 @@ export default function ARDrops({ onClose, onCollect, orientation }: {
           {fix && fix.acc > 80 && <small>GPS ±{Math.round(fix.acc * M_TO_FT)} ft — step outside for a better signal.</small>}
         </div>
       )}
+
+      {/* Walk With Me: buddies walk beside the player */}
+      <ARCompanions celebrate={celebrate} bottomOffset={geo === 'on' && fix && (showList || !compassOn) ? Math.round((typeof window !== 'undefined' ? window.innerHeight : 800) * 0.48) + 16 : 88} />
 
       {burst && (
         <div className="ar-burst" key={burst.n} style={{ left: burst.x, top: burst.y }}>
