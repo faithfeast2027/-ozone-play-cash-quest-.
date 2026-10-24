@@ -6,6 +6,8 @@ import { X, Crosshair, Layers, MapPin, Sparkles, Loader2, Home, Footprints, Scan
 import { supabase } from '@/lib/supabase';
 import { reportGameResult } from '@/lib/progress';
 import { unlockAudio } from '@/lib/sfx';
+import LandMeter, { LandChip } from '@/components/LandMeter';
+import { fetchLandStats, type LandStats } from '@/lib/landStats';
 import ARDrops, { requestOrientationPermission, type ARFix, type CollectResult } from '@/components/ARDrops';
 
 const CELL = 0.0005; // ~55 m grid
@@ -70,10 +72,14 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
   const [plotName, setPlotName] = useState('');
   const [, force] = useState(0);
   const [ar, setAr] = useState<null | 'granted' | 'denied' | 'not-needed'>(null);
+  const [land, setLand] = useState<LandStats | null>(null);
+  const [landOpen, setLandOpen] = useState(false);
   const fixRef = useRef<Fix | null>(null);
   fixRef.current = fix;
 
   useEffect(() => { supabase.auth.getUser().then(({ data }) => setUserId(data.user?.id ?? null)); }, []);
+  const refreshLand = useCallback(() => { if (userId) fetchLandStats(userId).then(setLand).catch(() => {}); }, [userId]);
+  useEffect(() => { refreshLand(); const t = window.setInterval(refreshLand, 60000); return () => window.clearInterval(t); }, [refreshLand]);
 
   const showToast = (ok: boolean, text: string) => { setToast({ ok, text }); window.setTimeout(() => setToast(null), 4200); };
 
@@ -218,7 +224,7 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
     const r = data as { visitor_reward: number; owner_reward: number; owner_name: string | null; boost_bonus?: number; sponsor_bonus?: number; sponsor_name?: string | null };
     const total = r.visitor_reward + (r.boost_bonus ?? 0) + (r.sponsor_bonus ?? 0);
     reportGameResult('livemap', total);
-    onWalletUpdate(); loadPlots();
+    onWalletUpdate(); loadPlots(); refreshLand();
     return { ok: true, text: `+${total} sparks for showing up${r.sponsor_bonus ? ` · ${r.sponsor_bonus} bonus from ${r.sponsor_name}` : ''}${r.boost_bonus ? ' · Rush Hour bonus!' : ''}${r.owner_name ? ` · ${r.owner_name} earned ${r.owner_reward}` : ''}` };
   };
 
@@ -244,7 +250,7 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
     setBusy(false);
     if (error) { showToast(false, error.message); return; }
     showToast(true, 'Rush Hour is on! Your plot glows gold for 3 hours and visitors earn bonus sparks.');
-    onWalletUpdate(); loadPlots();
+    onWalletUpdate(); loadPlots(); refreshLand();
   };
 
   const doBuy = async () => {
@@ -254,7 +260,7 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
     setBusy(false);
     if (error) { showToast(false, error.message); return; }
     showToast(true, 'Plot is yours. You earn sparks every time someone checks in here.');
-    onWalletUpdate(); loadPlots();
+    onWalletUpdate(); loadPlots(); refreshLand();
   };
 
   const btn: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 6, padding: '10px 13px', borderRadius: 12, background: '#111a1eeb', border: '1px solid #34444a', color: '#e8f3ea', font: "600 11px 'DM Mono', monospace" };
@@ -269,6 +275,7 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
         <button style={btn} onClick={recenter}><Crosshair size={15} /> Me</button>
         <button style={{ ...btn, color: '#d7b8ff', borderColor: '#b07cff88' }} onClick={openAR}><ScanEye size={15} /> AR</button>
         <span style={{ ...btn, color: '#b9f17b' }}><Sparkles size={14} /> {sparkBalance.toLocaleString()}</span>
+        {userId && <LandChip stats={land} onOpen={() => { refreshLand(); setLandOpen(true); }} />}
       </div>
 
       {locState !== 'on' && (
@@ -323,9 +330,11 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
             )}
             {!standingHere && fix && <small style={{ alignSelf: 'center', color: '#9badab', fontSize: 11 }}>Walk to a spot to check in there.</small>}
           </div>
-          {myPlots.length > 0 && <small style={{ display: 'block', marginTop: 10, color: '#9badab', fontSize: 11 }}>You own {myPlots.length} plot{myPlots.length > 1 ? 's' : ''} in view.</small>}
+          {myPlots.length > 0 && <small style={{ display: 'block', marginTop: 10, color: '#9badab', fontSize: 11 }}>You own {myPlots.length} plot{myPlots.length > 1 ? 's' : ''} in view{land ? ` · ${land.plots.length} total` : ''}.</small>}
         </div>
       )}
+
+      {landOpen && <LandMeter stats={land} onClose={() => setLandOpen(false)} onRefresh={refreshLand} />}
 
       {ar && <ARDrops orientation={ar} onClose={() => setAr(null)} onCollect={(f) => runCheckIn(f)} />}
 
