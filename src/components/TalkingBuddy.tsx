@@ -110,6 +110,7 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
     caption: null as null | { text: string; t0: number; dur: number },
     parts: [] as Part[], food: null as null | { e: string; t0: number; drink: boolean },
     flash: 0, pageTurn: performance.now() + 7000,
+    marks: [] as { rx: number; ry: number; e: string; t: number }[], hits: [] as number[], dizzy: 0, potty: null as null | { t0: number },
   }).current;
   const listener = useRef<Listener | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
@@ -194,13 +195,13 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
   };
   const react = (k: FxKind, line?: string, dur = 900) => { touch(); fx(k, dur); if (line) say(line); };
   const zoneTap = (zone: string, x: number, y: number) => {
-    if (zone === 'face') { snd.poke(); haptic(12); react('face', pick(LINES.face)); burst(x, y, 4, { txts: ['💢'], g: 0, max: 0.6, speed: 60 }); }
-    else if (zone === 'belly') { snd.boing(); haptic([10, 20, 10]); react('belly', pick(LINES.belly), 1000); }
-    else if (zone === 'feet') { snd.poke(); haptic(14); react('hop', pick(LINES.feet), 800); burst(x, y, 3, { txts: ['💥'], g: 0, max: 0.5, speed: 50 }); }
+    if (zone === 'face') { hurt(x, y); snd.poke(); haptic(12); react('face', pick(LINES.face)); burst(x, y, 4, { txts: ['💢'], g: 0, max: 0.6, speed: 60 }); }
+    else if (zone === 'belly') { hurt(x, y); snd.boing(); haptic([10, 20, 10]); react('belly', pick(LINES.belly), 1000); }
+    else if (zone === 'feet') { hurt(x, y); snd.poke(); haptic(14); react('hop', pick(LINES.feet), 800); burst(x, y, 3, { txts: ['💥'], g: 0, max: 0.5, speed: 50 }); }
     else if (zone === 'hands') { snd.poke(); react('hands', pick(LINES.hands)); }
     else { snd.poke(); react('shake', pick(LINES.face)); }
   };
-  const slap = (x: number, y: number) => { snd.slap(); haptic([20, 30, 20]); react('slap', pick(LINES.slap), 1100); burst(x, y, 6, { txts: ['⭐', '✨'], g: 0, max: 1, speed: 120 }); };
+  const slap = (x: number, y: number) => { hurt(x, y); snd.slap(); haptic([20, 30, 20]); react('slap', pick(LINES.slap), 1100); burst(x, y, 6, { txts: ['⭐', '✨'], g: 0, max: 1, speed: 120 }); };
   const tickle = (x: number, y: number) => {
     touch(); fx('tickle', 1800); babble(6, male ? 170 : 300, 'laugh', 0.09); haptic([8, 15, 8, 15, 8]);
     setTimeout(() => say(pick(LINES.tickle)), 500); burst(x, y, 8, { txts: ['💖', '😂', '✨'], g: -40, max: 1.4, speed: 90 });
@@ -215,6 +216,23 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
   };
   const wakeForAction = () => { if (!S.awake) { S.paperTarget = 1; snd.fold(); setAwakeBoth(true); } };
 
+  const [dress, setDress] = useState<Record<string, string>>(() => { try { return JSON.parse(localStorage.getItem(`ozone_talk_dress_${buddyId}`) || '{}'); } catch { return {}; } });
+  const dressRef = useRef(dress); dressRef.current = dress;
+  const [showDress, setShowDress] = useState(false);
+  const wearItem = (slot: string, e: string) => { const n = { ...dress }; if (n[slot] === e) delete n[slot]; else n[slot] = e; setDress(n); try { localStorage.setItem(`ozone_talk_dress_${buddyId}`, JSON.stringify(n)); } catch { /* ignore */ } snd.magic(); touch(); if (n[slot]) say(pick(['Looking good!', 'Ooh, I love it!', 'So fresh!'])); };
+  const hurt = (x: number, y: number) => {
+    const c = canvasRef.current; if (!c) return; const g = geo(c.clientWidth, c.clientHeight); const t = now();
+    S.marks.push({ rx: (x - g.cx) / g.bw, ry: (y - g.baseY) / g.bh, e: pick(['🩹', '🟣', '💢']), t }); if (S.marks.length > 8) S.marks.shift();
+    S.hits = [...S.hits.filter((h) => t - h < 6000), t];
+    if (S.hits.length >= 4 && t > S.dizzy) { S.hits = []; S.dizzy = t + 3500; babble(5, male ? 110 : 190, 'down', 0.16); setTimeout(() => say(pick(['Whoa... so dizzy...', 'I see stars...', 'Everything is spinning...'])), 400); }
+  };
+  const potty = () => {
+    wakeForAction(); if (S.potty) return; touch(); S.potty = { t0: now() }; say(pick(['Uh oh, gotta go!', 'Be right back, potty time!']));
+    setTimeout(() => { snd.fizz(); caption('Tinkle tinkle... 💧', 2000); }, 1500);
+    setTimeout(() => { snd.rustle(); caption('Wipe wipe! 🧻', 1500); fx('shake', 1200); }, 4000);
+    setTimeout(() => { snd.pour(); snd.whoosh(); caption('FLUSH! 🌊', 1300); }, 5800);
+    setTimeout(() => { snd.magic(); S.potty = null; say('All done! Now wash your hands!'); const c = canvasRef.current; if (c) { const g = geo(c.clientWidth, c.clientHeight); burst(g.cx, g.top + g.bh * 0.5, 14, { txt: '🫧', g: -60, max: 2, speed: 90, size: 22 }); } }, 7400);
+  };
   const togglePhone = () => {
     if (!S.phone) {
       wakeForAction(); S.phone = true; setPhone(true); mute(); snd.ring(); touch();
@@ -387,16 +405,31 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
       let amp = 0;
       if (S.talk === 'speaking' && voiceAnalyser) { const a = new Uint8Array(voiceAnalyser.fftSize); voiceAnalyser.getByteTimeDomainData(a); let s = 0; for (const v of a) s += Math.abs(v - 128); amp = Math.min(1, s / a.length / 22); }
       if (S.tts) amp = 0.4 + 0.4 * Math.abs(Math.sin(ts * 14));
+      const chewing = S.fx && (S.fx.k === 'eat' || S.fx.k === 'drink');
+      const mouth = chewing ? Math.abs(Math.sin(ts * 16)) : S.fx && (S.fx.k === 'belch' || S.fx.k === 'tickle') ? 0.9 : amp;
+      const dizzy = t < S.dizzy;
+      if (dizzy) { rot += 0.12 * Math.sin(ts * 5); px += 10 * Math.sin(ts * 5); }
+      const onPotty = !!S.potty;
       sy *= 1 + amp * 0.07; rot += amp * 0.03 * Math.sin(ts * 9);
       if (S.talk === 'listening') rot += 0.07;
 
+      if (onPotty) { x.fillStyle = '#f4f7f9'; x.strokeStyle = '#9fb1bb'; x.lineWidth = 3; roundRect(x, g.cx - g.bw * 0.32, g.baseY - g.bh * 0.62, g.bw * 0.64, g.bh * 0.26, 14); x.fill(); x.stroke(); x.lineWidth = 1; py -= g.bh * 0.06; sy *= 0.9; }
       // shadow
       x.fillStyle = 'rgba(0,0,0,.25)'; x.beginPath(); x.ellipse(g.cx, g.baseY + 4, g.bw * 0.38 * scale, 10 * scale, 0, 0, Math.PI * 2); x.fill();
       if (im && im.complete && im.naturalWidth) {
         x.save(); x.translate(px, py); x.rotate(rot); x.scale(sx * scale, sy * scale);
         const tint = S.tint && t < S.tint.until ? S.tint : null; if (S.tint && !tint) S.tint = null;
         x.drawImage(tint ? tinted(im, tint.c, tint.a) : im, -g.bw / 2, -g.bh, g.bw, g.bh);
-        const worn = wornBy(buddyId); const hat = itemById(worn.hat);
+        if (mouth > 0.12) { x.fillStyle = '#3a0d12'; x.beginPath(); x.ellipse(0, -g.bh * 0.735, g.bw * 0.055, g.bw * 0.05 * Math.min(1, mouth), 0, 0, Math.PI * 2); x.fill(); x.fillStyle = '#e0566b'; x.beginPath(); x.ellipse(0, -g.bh * 0.735 + g.bw * 0.025 * Math.min(1, mouth), g.bw * 0.03, g.bw * 0.018 * Math.min(1, mouth), 0, 0, Math.PI * 2); x.fill(); }
+        S.marks = S.marks.filter((m) => t - m.t < 60000);
+        x.textAlign = 'center'; for (const m of S.marks) { x.font = `${g.bw * 0.1}px serif`; x.fillText(m.e, m.rx * g.bw, m.ry * g.bh + g.bw * 0.03); }
+        const dr = dressRef.current;
+        if (dr.neck) { x.font = `${g.bw * 0.16}px serif`; x.fillText(dr.neck, 0, -g.bh * 0.6); }
+        if (dr.eyes) { x.font = `${g.bw * 0.24}px serif`; x.fillText(dr.eyes, 0, -g.bh * 0.77); }
+        if (dr.hat) { x.font = `${g.bw * 0.34}px serif`; x.fillText(dr.hat, 0, -g.bh * 0.92); }
+        if (onPotty && t - S.potty!.t0 > 3800 && t - S.potty!.t0 < 5600) { x.font = `${g.bw * 0.2}px serif`; x.fillText('🧻', g.bw * 0.35 + 10 * Math.sin(ts * 20), -g.bh * 0.4); }
+        if (dizzy) { for (let i = 0; i < 4; i++) { const a = ts * 4 + (i * Math.PI) / 2; x.font = `${g.bw * 0.11}px serif`; x.fillText(i % 2 ? '⭐' : '💫', Math.cos(a) * g.bw * 0.32, -g.bh * 0.97 + Math.sin(a) * 10); } }
+        const worn = wornBy(buddyId); const hat = dr.hat ? null : itemById(worn.hat);
         if (hat) { x.font = `${g.bw * 0.32}px serif`; x.textAlign = 'center'; x.fillText(wornIcon(hat) ?? '', 0, -g.bh * 0.93); }
         if (S.phone) { x.font = `${g.bw * 0.22}px serif`; x.textAlign = 'center'; x.fillText('📱', g.bw * 0.3, -g.bh * 0.74); }
         x.restore();
@@ -450,11 +483,14 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
         <button className={`tb-chip ${mic === 'on' ? 'ok' : ''}`} onClick={startMic} aria-label="Microphone">{mic === 'on' ? <Mic size={15} /> : <MicOff size={15} />}{mic === 'denied' ? ' Allow mic' : mic === 'off' ? ' Talk' : ''}</button>
       </div>
       {rec && <div className="tb-rec">● REC {Math.floor(recSec / 60)}:{String(recSec % 60).padStart(2, '0')}</div>}
+      {showDress && <div className="tb-dress">{([['hat', ['👑', '🎩', '🧢', '🤠', '🎓', '🎉', '⛑️']], ['eyes', ['🕶️', '👓', '🥽', '🤿']], ['neck', ['🎀', '👔', '🏅', '📿', '🧣']]] as [string, string[]][]).map(([slot, list]) => <div key={slot}>{list.map((e) => <button key={e} className={dress[slot] === e ? 'on' : ''} onClick={() => wearItem(slot, e)}>{e}</button>)}</div>)}<button className="tb-dress-done" onClick={() => setShowDress(false)}>Done</button></div>}
       {showAtmo && <div className="tb-atmo-pop">{ATMOS.map((a) => <button key={a.id} className={a.id === atmo ? 'on' : ''} style={{ background: a.css }} onClick={() => { if (a.id !== 'lab') prevAtmo.current = a.id; setAtmo(a.id); setShowAtmo(false); }}>{a.emoji}<small>{a.name}</small></button>)}</div>}
       <div className="tb-side left">
         <button onClick={eat} aria-label="Eat">🍕<small>Eat</small></button>
         <button onClick={drink} aria-label="Drink">🥤<small>Drink</small></button>
         <button onClick={belch} aria-label="Burp">💨<small>Burp</small></button>
+        <button onClick={potty} aria-label="Potty">🚽<small>Potty</small></button>
+        <button onClick={() => setShowDress((v) => !v)} aria-label="Dress up">👕<small>Dress</small></button>
       </div>
       <div className="tb-side right">
         <button className={phone ? 'on' : ''} onClick={togglePhone} aria-label="Phone">{phone ? <PhoneOff size={20} /> : <Phone size={20} />}<small>{phone ? 'Hang up' : 'Call'}</small></button>
