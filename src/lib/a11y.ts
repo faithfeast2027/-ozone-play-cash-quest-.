@@ -11,7 +11,7 @@ const listeners = new Set<() => void>();
 function apply() {
   if (typeof document === 'undefined') return;
   const c = document.documentElement.classList;
-  c.toggle('a11y-reduce', state.reduceMotion || state.batterySaver);
+  c.toggle('a11y-reduce', state.reduceMotion);
   c.toggle('a11y-large', state.largeText);
   c.toggle('a11y-contrast', state.highContrast);
   c.toggle('perf-saver', state.batterySaver);

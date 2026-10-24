@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Users, Music2, Sparkles, X, Volume2, VolumeX, ShoppingBag } from 'lucide-react';
 import { SHOP, buy, wear, useShop, itemById, wornIcon, sparkBalance, type ShopItem } from '@/lib/buddyShop';
 import { sfx, haptic, isSfxOn } from '@/lib/sfx';
-import { prefersReducedMotion } from '@/lib/juice';
+import { useA11y } from '@/lib/a11y';
 import type { PersonaId } from '@/lib/characters';
 import { reportBuddyActivity } from '@/lib/progress';
 import { addXp, allBuddies, has, nextUnlock, xpToNext, MAX_LEVEL, type BuddyProgress } from '@/lib/buddyLevels';
@@ -100,7 +100,8 @@ export async function requestMotionPermission() {
 }
 
 export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather }: { celebrate?: number; bottomOffset?: number; weather?: 'clear' | 'cloud' | 'fog' | 'rain' | 'snow' | 'storm' }) {
-  const reduced = useRef(prefersReducedMotion()).current;
+  // Buddies are the show: only the in-app Reduce motion switch stops them (not the phone's OS setting).
+  const reduced = useA11y().reduceMotion;
   const [mode, setMode] = useState<Mode>(() => (read(MODE_KEY) as Mode) || 'one');
   const [sel, setSel] = useState<PersonaId>(() => (AR_BUDDIES.some((b) => b.id === read(PICK_KEY)) ? read(PICK_KEY) as PersonaId : 'ozone'));
   const [picker, setPicker] = useState(false);
