@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Users, Music2, Sparkles, X, Volume2, VolumeX } from 'lucide-react';
+import { Users, Music2, Sparkles, X, Volume2, VolumeX, ShoppingBag } from 'lucide-react';
+import { SHOP, buy, wear, useShop, itemById, wornIcon, sparkBalance, type ShopItem } from '@/lib/buddyShop';
 import { sfx, haptic, isSfxOn } from '@/lib/sfx';
 import { prefersReducedMotion } from '@/lib/juice';
 import type { PersonaId } from '@/lib/characters';
@@ -103,6 +104,12 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather
   const [mode, setMode] = useState<Mode>(() => (read(MODE_KEY) as Mode) || 'one');
   const [sel, setSel] = useState<PersonaId>(() => (AR_BUDDIES.some((b) => b.id === read(PICK_KEY)) ? read(PICK_KEY) as PersonaId : 'ozone'));
   const [picker, setPicker] = useState(false);
+  const shop = useShop();
+  const [shopOpen, setShopOpen] = useState(false);
+  const [shopFor, setShopFor] = useState<PersonaId | null>(null);
+  const [sparks, setSparks] = useState<number | null>(null);
+  const [shopMsg, setShopMsg] = useState('');
+  const [buying, setBuying] = useState<string | null>(null);
   const [acts, setActs] = useState<Record<string, Act>>({});
   const [bubble, setBubble] = useState<{ id: PersonaId; text: string; n: number } | null>(null);
   const [levels, setLevels] = useState<Record<string, BuddyProgress>>(() => allBuddies(AR_BUDDIES.map((b) => b.id)));
@@ -257,7 +264,12 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather
                 {bubble?.id === b.id && <span key={bubble.n} className="arc-bubble">{bubble.text}</span>}
                 <span className="arc-drift" style={{ animationDelay: `${i * -1.7}s` }}>
                   <span key={a.n} className={`arc-body ${cls}`} style={{ animationDelay: a.kind === 'walk' || a.kind === 'idle' ? `${i * -0.19}s` : '0s' }}>
-                    <img src={b.img} alt="" draggable={false} />
+                    {(() => { const w = shop.worn[b.id] ?? {}; const glow = itemById(w.glow); const hat = itemById(w.hat); const face = itemById(w.face);
+                      return <>
+                        <img src={b.img} alt="" draggable={false} style={glow?.color ? { filter: `drop-shadow(0 0 10px ${glow.color}) drop-shadow(0 0 22px ${glow.color}) drop-shadow(0 6px 10px rgba(0,0,0,.45))` } : undefined} />
+                        {hat && <span className={`arc-acc acc-hat ${hat.id}`} aria-hidden>{wornIcon(hat)}</span>}
+                        {face && <span className={`arc-acc acc-face ${face.id}`} aria-hidden>{wornIcon(face)}</span>}
+                      </>; })()}
                   </span>
                   {a.kind === 'move' && <span key={`fx${a.n}`} className={`arc-fx fx-${b.move}`}>{Array.from({ length: 8 }).map((_, k) => <i key={k} style={{ ['--k' as string]: k }} />)}</span>}
                 </span>
@@ -273,8 +285,36 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather
 
       <div className="arc-dock" style={{ bottom: bottomOffset + 6 }}>
         {shown.length > 0 && <button className="ar-btn arc-dock-btn" onClick={danceParty}><Music2 size={15} /> Dance</button>}
-        <button className="ar-btn arc-dock-btn" onClick={() => { sfx.tap(); setPicker((p) => !p); }}><Users size={15} /> Buddies</button>
+        <button className="ar-btn arc-dock-btn" onClick={() => { sfx.tap(); setPicker((p) => !p); setShopOpen(false); }}><Users size={15} /> Buddies</button>
+        <button className="ar-btn arc-dock-btn" onClick={() => { sfx.tap(); setPicker(false); setShopOpen((o) => !o); setShopMsg(''); sparkBalance().then(setSparks); }}><ShoppingBag size={15} /> Shop</button>
       </div>
+
+      {shopOpen && (() => {
+        const target = (shopFor && AR_BUDDIES.find((b) => b.id === shopFor)) || shown[0] || AR_BUDDIES[0];
+        const worn = shop.worn[target.id] ?? {};
+        const act = async (it: ShopItem) => {
+          if (shop.owned.includes(it.id)) { wear(target.id, it); sfx.tap(); return; }
+          setBuying(it.id); setShopMsg('');
+          try { await buy(it, target.id); sfx.coin(); haptic([12, 30, 12]); say(target.id, `Ooh, ${it.name}! I love it!`); sparkBalance().then(setSparks); }
+          catch (e) { setShopMsg(e instanceof Error ? e.message : 'Purchase failed.'); }
+          finally { setBuying(null); }
+        };
+        return (
+          <div className="arc-picker arc-shop" style={{ bottom: bottomOffset + 58 }}>
+            <div className="arc-picker-head"><b><ShoppingBag size={13} /> BUDDY SHOP</b><span className="arc-sparks">⚡ {sparks ?? '—'}</span><button onClick={() => setShopOpen(false)} aria-label="Close"><X size={14} /></button></div>
+            <div className="arc-shop-who">
+              {AR_BUDDIES.map((b) => <button key={b.id} className={target.id === b.id ? 'on' : ''} onClick={() => setShopFor(b.id)} aria-label={`Dress ${b.name}`}><img src={b.img} alt="" /></button>)}
+            </div>
+            <div className="arc-shop-grid">
+              {SHOP.map((it) => { const own = shop.owned.includes(it.id); const on = worn[it.slot] === it.id;
+                return <button key={it.id} className={`arc-item ${on ? 'on' : ''}`} disabled={buying === it.id} onClick={() => act(it)}>
+                  <span className="arc-item-ic">{it.icon}</span><b>{it.name}</b><small>{on ? 'Wearing' : own ? 'Wear' : `⚡ ${it.cost}`}</small>
+                </button>; })}
+            </div>
+            <p className="arc-tip">{shopMsg || `Dressing ${target.name}. Buy once, then any buddy can wear it. Tap again to take it off.`}</p>
+          </div>
+        );
+      })()}
 
       {picker && (
         <div className="arc-picker" style={{ bottom: bottomOffset + 58 }}>

@@ -97,3 +97,23 @@
 .arc-buddy.leveling .arc-body img { animation: arc-lvglow .5s ease-in-out 4; }
 @keyframes arc-lvglow { 50% { filter: brightness(1.8) drop-shadow(0 0 24px #ffd84d); } }
 @media (prefers-reduced-motion: reduce) { .arc-levelup, .arc-crown, .arc-buddy.trail::before { animation: none; } }
+
+/* Buddy shop: worn accessories + shop panel */
+.arc-body { position: relative; }
+.arc-acc { position: absolute; left: 50%; transform: translateX(-50%); line-height: 1; pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .4)); }
+.acc-hat { top: -12%; font-size: calc(var(--h) * .26); }
+.acc-hat.hat_halo { top: -16%; }
+.acc-face { top: 13%; font-size: calc(var(--h) * .17); opacity: .95; }
+.arc-shop { max-height: 58vh; overflow-y: auto; }
+.arc-sparks { margin-left: auto; margin-right: 8px; font-size: 12px; font-weight: 700; color: #ffe066; }
+.arc-shop-who { display: flex; gap: 8px; margin: 8px 0; }
+.arc-shop-who button { width: 44px; height: 44px; border-radius: 12px; border: 2px solid transparent; background: rgba(255, 255, 255, .08); padding: 2px; overflow: hidden; }
+.arc-shop-who button.on { border-color: #5cff9d; }
+.arc-shop-who img { width: 100%; height: 100%; object-fit: contain; }
+.arc-shop-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.arc-item { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; border-radius: 12px; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .12); color: #fff; font: inherit; }
+.arc-item.on { border-color: #5cff9d; background: rgba(92, 255, 157, .14); }
+.arc-item:disabled { opacity: .5; }
+.arc-item-ic { font-size: 24px; }
+.arc-item b { font-size: 11px; }
+.arc-item small { font-size: 10px; color: #ffe066; }

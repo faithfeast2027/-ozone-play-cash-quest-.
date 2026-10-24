@@ -120,6 +120,11 @@ export default function ARDrops({ onClose, onCollect, orientation }: {
       const r = img.getBoundingClientRect();
       try { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 6; ctx.drawImage(img, r.left - rr.left, r.top - rr.top, r.width, r.height); ctx.restore(); } catch { /* ignore */ }
     });
+    root.querySelectorAll<HTMLElement>('.arc-acc').forEach((el) => {
+      const r = el.getBoundingClientRect();
+      ctx.save(); ctx.font = `${r.height}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText(el.textContent || '', r.left - rr.left + r.width / 2, r.top - rr.top); ctx.restore();
+    });
     ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(0, H - 44, W, 44);
     ctx.fillStyle = '#fff'; ctx.font = "700 15px 'DM Mono', monospace"; ctx.textBaseline = 'middle';
     ctx.fillText('⚡ OZONE CASH QUEST', 14, H - 22);

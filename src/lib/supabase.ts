@@ -30,6 +30,7 @@ const PLAYER_ID_KEY = 'ozone_player_id';
 // never a per-browser guest id.
 let activePlayerId: string | null = null;
 export function setActivePlayerId(id: string | null) { activePlayerId = id; }
+export const getActivePlayerId = () => activePlayerId;
 
 export function getOrCreatePlayerId(userId?: string): string {
   if (!userId && activePlayerId) return activePlayerId;
