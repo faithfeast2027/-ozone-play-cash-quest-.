@@ -40,7 +40,7 @@ export default async function handler(req: Req, res: Res) {
       sb<{ user_id: string; cashable_sparks: number | null }>(`walk_sessions?select=user_id,cashable_sparks&ended_at=gte.${since}&limit=50000`),
       sb<{ wallet_id: string; delta: number; reason: string }>(`spark_ledger?select=wallet_id,delta,reason&reason=in.(plot_rent_cash,plot_visit_reward)&created_at=gte.${since}&limit=100000`),
       sb<{ id: string; user_id: string | null }>('wallet?select=id,user_id&limit=50000'),
-      sb<{ id: string; username: string | null }>('profiles?select=id,username&limit=50000'),
+      sb<{ id: string; username: string | null }>('profiles?select=id,username&limit=50000').catch(() => []),
     ]);
 
     const walletUser = new Map(wallets.map((w) => [w.id, w.user_id]));
