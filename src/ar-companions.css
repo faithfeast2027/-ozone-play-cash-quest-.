@@ -53,7 +53,7 @@
 @keyframes fx-star { from { transform: rotate(var(--a)) translateY(0); opacity: 1; } to { transform: rotate(calc(var(--a) + 90deg)) translateY(-130px); opacity: 0; } }
 
 /* speech bubble */
-.arc-bubble { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); white-space: nowrap; max-width: 70vw; overflow: hidden; text-overflow: ellipsis; padding: 7px 11px; border-radius: 14px; background: var(--ar-surface); border: 1px solid var(--ar-line); color: var(--ar-text); font-size: 12px; font-weight: 700; z-index: 2; animation: arc-pop .25s ease-out; }
+.arc-bubble { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); white-space: normal; width: max-content; max-width: min(230px, 62vw); text-align: center; line-height: 1.3; padding: 7px 11px; border-radius: 14px; background: var(--ar-surface); border: 1px solid var(--ar-line); color: var(--ar-text); font-size: 12px; font-weight: 700; z-index: 2; animation: arc-pop .25s ease-out; }
 @keyframes arc-pop { from { opacity: 0; transform: translateX(-50%) scale(.9); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
 .arc-bubble::after { content: ''; position: absolute; left: 50%; top: 100%; transform: translateX(-50%); border: 6px solid transparent; border-top-color: var(--ar-line); }
 
@@ -117,3 +117,36 @@
 .arc-item-ic { font-size: 24px; }
 .arc-item b { font-size: 11px; }
 .arc-item small { font-size: 10px; color: #ffe066; }
+
+/* --- live chat with the crew (TikTok-live style) --- */
+.arc-dock-btn.on { outline: 2px solid var(--ar-accent); }
+.arc-chat { position: absolute; left: 10px; right: 10px; z-index: 8; display: grid; gap: 8px; pointer-events: none; }
+.arc-chat > * { pointer-events: auto; }
+.arc-chat-feed { max-height: 34vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 4px 2px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px); mask-image: linear-gradient(to bottom, transparent 0, #000 22px); scrollbar-width: none; }
+.arc-chat-feed::-webkit-scrollbar { display: none; }
+.arc-msg { display: flex; align-items: flex-start; gap: 7px; max-width: 86%; animation: arc-pop .22s ease-out; }
+.arc-msg img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: rgba(0,0,0,.35); border: 1.5px solid var(--ar-accent); flex: 0 0 auto; }
+.arc-msg p { margin: 0; padding: 6px 10px; border-radius: 14px; background: rgba(8, 14, 18, .62); color: #fff; font-size: 13px; line-height: 1.35; text-shadow: 0 1px 2px rgba(0,0,0,.6); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.arc-msg p b { color: var(--ar-accent); font-weight: 800; margin-right: 3px; }
+.arc-msg.me p { background: rgba(185, 241, 123, .2); }
+.arc-msg.me p b { color: #b9f17b; }
+.arc-me-dot { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #b9f17b; color: #10191e; font: 800 9px system-ui; flex: 0 0 auto; }
+.arc-dots { display: inline-flex; gap: 3px; vertical-align: middle; }
+.arc-dots i { width: 5px; height: 5px; border-radius: 50%; background: #fff; opacity: .5; animation: arc-dot 1s infinite ease-in-out; }
+.arc-dots i:nth-child(2) { animation-delay: .15s; } .arc-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes arc-dot { 0%, 100% { transform: translateY(0); opacity: .4; } 50% { transform: translateY(-3px); opacity: 1; } }
+.arc-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.arc-chips::-webkit-scrollbar { display: none; }
+.arc-chips button { flex: 0 0 auto; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--ar-line); background: rgba(8, 14, 18, .6); color: #fff; font-size: 12px; font-weight: 700; }
+.arc-chat-bar { display: flex; gap: 6px; align-items: center; padding: 6px; border-radius: 999px; background: var(--ar-surface); border: 1px solid var(--ar-line); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.arc-chat-bar input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: var(--ar-text); font-size: 16px; padding: 6px 4px; }
+.arc-chat-bar button { width: 36px; height: 36px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgba(255,255,255,.08); color: var(--ar-text); flex: 0 0 auto; }
+.arc-chat-bar .arc-send { background: var(--ar-accent); color: #10191e; }
+.arc-chat-bar .arc-send:disabled { opacity: .4; }
+.arc-chat-bar .arc-heart { color: #ff6b9a; }
+.arc-chat-bar .arc-mic.live { background: #ff4d6d; color: #fff; animation: arc-live 1s infinite; }
+@keyframes arc-live { 0%, 100% { box-shadow: 0 0 0 0 #ff4d6d88; } 50% { box-shadow: 0 0 0 8px #ff4d6d00; } }
+.arc-chat-note { margin: 0; text-align: center; font-size: 10px; color: rgba(255,255,255,.7); text-shadow: 0 1px 2px rgba(0,0,0,.7); }
+.arc-hearts { position: absolute; right: 26px; z-index: 9; width: 40px; height: 0; pointer-events: none; }
+.arc-hearts span { position: absolute; bottom: 0; left: 0; font-size: 22px; animation: arc-heart-up 2s ease-out forwards; }
+@keyframes arc-heart-up { 0% { transform: translate(0, 0) scale(.6); opacity: 0; } 15% { opacity: 1; transform: translate(calc(var(--x) * .3), -30px) scale(1.1); } 100% { transform: translate(var(--x), -260px) scale(.9); opacity: 0; } }

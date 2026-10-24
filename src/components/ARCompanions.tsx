@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Users, Music2, Sparkles, X, Volume2, VolumeX, ShoppingBag } from 'lucide-react';
+import { Users, Music2, Sparkles, X, Volume2, VolumeX, ShoppingBag, MessageCircle, Mic, Send, Heart } from 'lucide-react';
+import { think, chime, clean, type BuddyAction } from '@/lib/buddyBrain';
 import { SHOP, buy, wear, useShop, itemById, wornIcon, sparkBalance, type ShopItem } from '@/lib/buddyShop';
 import { sfx, haptic, isSfxOn, getVoiceVolume, setVoiceVolume, useVoiceVolume, setSfxVolume, useSoundSettings, unlockAudio } from '@/lib/sfx';
 import { useA11y } from '@/lib/a11y';
@@ -99,6 +100,9 @@ export async function requestMotionPermission() {
   if (D && typeof D.requestPermission === 'function') { try { await D.requestPermission(); } catch { /* ignore */ } }
 }
 
+type ChatMsg = { k: number; who: 'me' | PersonaId; text: string };
+const SR = () => (window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any }).SpeechRecognition || (window as unknown as { webkitSpeechRecognition?: new () => any }).webkitSpeechRecognition;
+
 export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather }: { celebrate?: number; bottomOffset?: number; weather?: 'clear' | 'cloud' | 'fog' | 'rain' | 'snow' | 'storm' }) {
   // Buddies are the show: only the in-app Reduce motion switch stops them (not the phone's OS setting).
   const reduced = useA11y().reduceMotion;
@@ -163,7 +167,7 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather
     setBubble({ id, text, n: Date.now() });
     if (voice && voiceRef.current && isSfxOn()) { sfx.mascot('boop'); window.setTimeout(() => speak(id, text), 140); }
     if (bubbleTimer.current) window.clearTimeout(bubbleTimer.current);
-    bubbleTimer.current = window.setTimeout(() => setBubble(null), 2400);
+    bubbleTimer.current = window.setTimeout(() => setBubble(null), Math.max(2400, text.length * 75));
   }, []);
   sayRef.current = say;
 
@@ -253,6 +257,73 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather
     }
   };
 
+  // --- live chat: talk to the crew like a live stream ---
+  const [chatOpen, setChatOpen] = useState(false);
+  const [feed, setFeed] = useState<ChatMsg[]>([]);
+  const [draft, setDraft] = useState('');
+  const [typing, setTyping] = useState<PersonaId | null>(null);
+  const [listening, setListening] = useState(false);
+  const [hearts, setHearts] = useState<number[]>([]);
+  const topicRef = useRef<string | undefined>(undefined);
+  const turnRef = useRef(0);
+  const feedEnd = useRef<HTMLDivElement | null>(null);
+  const recRef = useRef<any>(null);
+  useEffect(() => { feedEnd.current?.scrollIntoView({ block: 'end' }); }, [feed, typing]);
+  const push = (who: ChatMsg['who'], text: string) => setFeed((f) => [...f.slice(-30), { k: Date.now() + Math.random(), who, text }]);
+  const floatHearts = (n = 6) => { const base = Date.now(); setHearts((h) => [...h, ...Array.from({ length: n }, (_, i) => base + i)]); window.setTimeout(() => setHearts((h) => h.filter((x) => x < base)), 2200); };
+  const doAction = (id: PersonaId, a: BuddyAction) => {
+    if (a === 'dance') setAct(id, { kind: 'dance', dance: pick(dancesFor(lv(id))) }, 3600);
+    else if (a === 'party') danceParty();
+    else if (a === 'move') { sfx.whoosh(); setAct(id, { kind: 'move' }, 2000); }
+    else if (a === 'hearts') floatHearts();
+  };
+  const send = (raw: string) => {
+    const text = raw.trim().slice(0, 160);
+    if (!text) return;
+    setDraft('');
+    push('me', clean(text));
+    sfx.tap();
+    const crew = shown.length ? shown : AR_BUDDIES.filter((b) => b.id === sel);
+    const named = crew.find((b) => new RegExp(`\\b${b.name}\\b`, 'i').test(text));
+    const who = named ?? crew[turnRef.current++ % crew.length];
+    setTyping(who.id);
+    window.setTimeout(() => {
+      const rep = think(who.id, text, { name: who.name, level: lv(who.id), walking, weather, crew: crew.map((b) => b.name), lastTopic: topicRef.current });
+      topicRef.current = rep.topic;
+      setTyping(null);
+      push(who.id, rep.text);
+      say(who.id, rep.text);
+      doAction(who.id, rep.action);
+      gainXp([who.id], 1, true);
+      const other = crew.find((b) => b.id !== who.id);
+      const extra = other && chime(other.id, rep.topic);
+      if (other && extra) window.setTimeout(() => push(other.id, extra), 1400);
+    }, 550 + Math.min(1100, text.length * 25));
+  };
+  const toggleMic = () => {
+    const Rec = SR();
+    if (!Rec) { push(shown[0]?.id ?? sel, 'Voice chat isn\'t supported in this browser. Type to me instead! ⌨️'); return; }
+    if (listening) { try { recRef.current?.stop(); } catch { /* ignore */ } return; }
+    try { window.speechSynthesis?.cancel(); } catch { /* ignore */ }
+    const rec = new Rec();
+    rec.lang = 'en-US'; rec.interimResults = true; rec.maxAlternatives = 1;
+    let finalText = '';
+    rec.onresult = (e: any) => { let s2 = ''; for (let i = 0; i < e.results.length; i++) { s2 += e.results[i][0].transcript; if (e.results[i].isFinal) finalText = s2; } setDraft(s2); };
+    rec.onerror = (e: any) => { setListening(false); if (e?.error === 'not-allowed') push(shown[0]?.id ?? sel, 'I need mic permission to hear you. You can turn it on in your browser settings, or just type!'); };
+    rec.onend = () => { setListening(false); const said = finalText || ''; if (said.trim()) send(said); };
+    recRef.current = rec;
+    setListening(true);
+    sfx.tap();
+    try { rec.start(); } catch { setListening(false); }
+  };
+  const openChat = () => {
+    sfx.tap(); setPicker(false); setShopOpen(false);
+    setChatOpen((o) => {
+      if (!o && feed.length === 0) { const b = shown[0] ?? AR_BUDDIES.find((x) => x.id === sel)!; window.setTimeout(() => push(b.id, 'Hey! Type or tap the mic and talk to me. Ask me to dance, tell a joke, anything! 💬'), 200); }
+      return !o;
+    });
+  };
+
   return (
     <>
       {shown.length > 0 && (
@@ -288,9 +359,35 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather
 
       <div className="arc-dock" style={{ bottom: bottomOffset + 6 }}>
         {shown.length > 0 && <button className="ar-btn arc-dock-btn" onClick={danceParty}><Music2 size={15} /> Dance</button>}
-        <button className="ar-btn arc-dock-btn" onClick={() => { sfx.tap(); setPicker((p) => !p); setShopOpen(false); }}><Users size={15} /> Buddies</button>
-        <button className="ar-btn arc-dock-btn" onClick={() => { sfx.tap(); setPicker(false); setShopOpen((o) => !o); setShopMsg(''); sparkBalance().then(setSparks); }}><ShoppingBag size={15} /> Shop</button>
+        <button className={`ar-btn arc-dock-btn ${chatOpen ? 'on' : ''}`} onClick={openChat}><MessageCircle size={15} /> Chat</button>
+        <button className="ar-btn arc-dock-btn" onClick={() => { sfx.tap(); setPicker((p) => !p); setShopOpen(false); setChatOpen(false); }}><Users size={15} /> Buddies</button>
+        <button className="ar-btn arc-dock-btn" onClick={() => { sfx.tap(); setPicker(false); setChatOpen(false); setShopOpen((o) => !o); setShopMsg(''); sparkBalance().then(setSparks); }}><ShoppingBag size={15} /> Shop</button>
       </div>
+
+      {chatOpen && (
+        <div className="arc-chat" style={{ bottom: bottomOffset + 56 }}>
+          <div className="arc-chat-feed" aria-live="polite">
+            {feed.map((m) => { const b = m.who === 'me' ? null : AR_BUDDIES.find((x) => x.id === m.who);
+              return <div key={m.k} className={`arc-msg ${m.who === 'me' ? 'me' : ''}`}>
+                {b ? <img src={b.img} alt="" /> : <span className="arc-me-dot">You</span>}
+                <p><b>{b ? b.name : 'You'}</b> {m.text}</p>
+              </div>; })}
+            {typing && <div className="arc-msg typing"><img src={AR_BUDDIES.find((x) => x.id === typing)?.img} alt="" /><p><b>{AR_BUDDIES.find((x) => x.id === typing)?.name}</b> <span className="arc-dots"><i /><i /><i /></span></p></div>}
+            <div ref={feedEnd} />
+          </div>
+          <div className="arc-chips">
+            {['Dance! 🕺', 'Tell me a joke', 'How are you?', 'Riddle me', 'Fun fact', 'Special move'].map((c) => <button key={c} onClick={() => send(c)}>{c}</button>)}
+          </div>
+          <form className="arc-chat-bar" onSubmit={(e) => { e.preventDefault(); send(draft); }}>
+            <button type="button" className={`arc-mic ${listening ? 'live' : ''}`} onClick={toggleMic} aria-label={listening ? 'Stop listening' : 'Talk with your voice'}><Mic size={16} /></button>
+            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={listening ? 'Listening…' : `Say something to ${shown.length > 1 ? 'the crew' : (shown[0]?.name ?? 'your buddy')}…`} maxLength={160} enterKeyHint="send" aria-label="Chat message" />
+            <button type="button" className="arc-heart" onClick={() => { floatHearts(8); haptic(10); send('❤️'); }} aria-label="Send hearts"><Heart size={16} /></button>
+            <button type="submit" className="arc-send" disabled={!draft.trim()} aria-label="Send"><Send size={16} /></button>
+          </form>
+          <p className="arc-chat-note">Chat stays on your phone. Never share your address or phone number. 🔒</p>
+        </div>
+      )}
+      {hearts.length > 0 && <div className="arc-hearts" aria-hidden style={{ bottom: bottomOffset + 70 }}>{hearts.map((h, i) => <span key={h} style={{ ['--x' as string]: `${(i % 5) * 9 - 18}px`, animationDelay: `${(i % 8) * 0.08}s` }}>{pick(['❤️', '💖', '💜', '💙', '✨'])}</span>)}</div>}
 
       {shopOpen && (() => {
         const target = (shopFor && AR_BUDDIES.find((b) => b.id === shopFor)) || shown[0] || AR_BUDDIES[0];
