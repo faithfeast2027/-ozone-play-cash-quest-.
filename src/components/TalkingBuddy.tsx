@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { X, Mic, MicOff, Phone, PhoneOff, FlaskConical, Circle, Square, Share2, Download, ChevronLeft } from 'lucide-react';
 import { AR_BUDDIES } from '@/components/ARCompanions';
-import { audioCtx, snd, babble, playVoice, Listener, recordStream, voiceAnalyser } from '@/lib/talkAudio';
+import { audioCtx, snd, babble, playVoice, Listener, recordStream, recordInput, voiceAnalyser } from '@/lib/talkAudio';
 import { speakAs, stopSpeaking, BUDDY_GENDER } from '@/lib/voices';
 import { wornBy, itemById, wornIcon } from '@/lib/buddyShop';
 import { haptic } from '@/lib/sfx';
@@ -308,8 +308,18 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
   };
 
   // ---------- recording ----------
-  const startRec = () => {
+  const recMic = useRef<{ stream: MediaStream; src: AudioNode } | null>(null);
+  const startRec = async () => {
     const c = canvasRef.current; if (!c || !('MediaRecorder' in window)) { caption('Recording is not supported on this browser.', 2500); return; }
+    // Always capture the player's voice in recordings, even if the mic chip is off.
+    if (!listener.current?.stream && !recMic.current) {
+      try {
+        const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+        const ac = audioCtx(); if (ac.state !== 'running') { try { await ac.resume(); } catch { /* ignore */ } }
+        const src = ac.createMediaStreamSource(st); const boost = ac.createGain(); boost.gain.value = 1.6; src.connect(boost);
+        recordInput(boost); recMic.current = { stream: st, src: boost };
+      } catch { caption('Allow the microphone to hear your voice in videos.', 2500); }
+    }
     try {
       const vs = (c as HTMLCanvasElement & { captureStream: (fps?: number) => MediaStream }).captureStream(30);
       const tracks = [...vs.getVideoTracks(), ...(recordStream()?.getAudioTracks() ?? [])];
@@ -328,7 +338,11 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
       mr.start(500); recorder.current = mr; setRec({ start: now() }); setRecSec(0); haptic(20);
     } catch { caption('Could not start recording.', 2000); }
   };
-  const stopRec = () => { try { recorder.current?.stop(); } catch { /* ignore */ } recorder.current = null; };
+  const stopRec = () => {
+    const mr = recorder.current; recorder.current = null; setRec(null); haptic(15);
+    if (mr && mr.state !== 'inactive') { try { mr.requestData(); } catch { /* ignore */ } try { mr.stop(); } catch { /* ignore */ } }
+    if (recMic.current) { try { recMic.current.src.disconnect(); } catch { /* ignore */ } recMic.current.stream.getTracks().forEach((t) => t.stop()); recMic.current = null; }
+  };
   useEffect(() => {
     if (!rec) return;
     const id = setInterval(() => { const s = Math.floor((now() - rec.start) / 1000); setRecSec(s); if (s >= 60) stopRec(); }, 250);
@@ -495,7 +509,7 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
       <div className="tb-side right">
         <button className={phone ? 'on' : ''} onClick={togglePhone} aria-label="Phone">{phone ? <PhoneOff size={20} /> : <Phone size={20} />}<small>{phone ? 'Hang up' : 'Call'}</small></button>
         <button className={lab ? 'on' : ''} onClick={toggleLab} aria-label="Chemistry"><FlaskConical size={20} /><small>{lab ? 'Leave lab' : 'Lab'}</small></button>
-        <button className={`tb-recbtn ${rec ? 'on' : ''}`} onClick={rec ? stopRec : startRec} aria-label="Record video">{rec ? <Square size={18} /> : <Circle size={20} />}<small>{rec ? 'Stop' : 'Record'}</small></button>
+        <button className={`tb-recbtn ${rec ? 'on' : ''}`} onClick={() => { if (recorder.current || rec) stopRec(); else void startRec(); }} aria-label="Record video">{rec ? <Square size={18} /> : <Circle size={20} />}<small>{rec ? 'Stop' : 'Record'}</small></button>
       </div>
       {!soundOk && <button className="tb-unlock" onClick={unlockSound}>🔊 Tap to turn on sound</button>}
       {soundOk && mic === 'off' && <p className="tb-note">Tap 🎤 at the top to talk to {name}.</p>}
