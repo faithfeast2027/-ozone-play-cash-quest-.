@@ -309,10 +309,17 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
 
   // ---------- recording ----------
   const recMic = useRef<{ stream: MediaStream; src: AudioNode } | null>(null);
+  const recStarting = useRef(false);
+  const recVideo = useRef<MediaStream | null>(null);
+  useEffect(() => () => { recMic.current?.stream.getTracks().forEach((t) => t.stop()); recVideo.current?.getTracks().forEach((t) => t.stop()); }, []);
   const startRec = async () => {
     const c = canvasRef.current; if (!c || !('MediaRecorder' in window)) { caption('Recording is not supported on this browser.', 2500); return; }
     // Always capture the player's voice in recordings, even if the mic chip is off.
-    if (!listener.current?.stream && !recMic.current) {
+    if (recorder.current || recStarting.current) return;
+    recStarting.current = true;
+    const ac0 = audioCtx(); if (ac0.state !== 'running') { try { await ac0.resume(); } catch { /* ignore */ } }
+    // Keep one recording mic open for the whole session (re-opening it on iPhone breaks later recordings).
+    if (!listener.current?.stream && !(recMic.current && recMic.current.stream.getAudioTracks().some((t) => t.readyState === 'live'))) {
       try {
         const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
         const ac = audioCtx(); if (ac.state !== 'running') { try { await ac.resume(); } catch { /* ignore */ } }
@@ -321,7 +328,9 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
       } catch { caption('Allow the microphone to hear your voice in videos.', 2500); }
     }
     try {
+      recVideo.current?.getTracks().forEach((t) => t.stop());
       const vs = (c as HTMLCanvasElement & { captureStream: (fps?: number) => MediaStream }).captureStream(30);
+      recVideo.current = vs;
       const tracks = [...vs.getVideoTracks(), ...(recordStream()?.getAudioTracks() ?? [])];
       const ms = new MediaStream(tracks);
       const types = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
@@ -332,16 +341,19 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
       mr.onstop = () => {
         const mime = mr.mimeType || type || 'video/webm'; const blob = new Blob(chunks, { type: mime });
         const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+        vs.getTracks().forEach((t) => t.stop()); if (recVideo.current === vs) recVideo.current = null;
+        setVideo((old) => { if (old?.url) URL.revokeObjectURL(old.url); return null; });
         setVideo({ url: URL.createObjectURL(blob), file: new File([blob], `talking-${buddyId}.${ext}`, { type: mime }) });
         setRec(null);
       };
+      mr.onerror = () => { recorder.current = null; setRec(null); vs.getTracks().forEach((t) => t.stop()); };
       mr.start(500); recorder.current = mr; setRec({ start: now() }); setRecSec(0); haptic(20);
-    } catch { caption('Could not start recording.', 2000); }
+    } catch { recorder.current = null; setRec(null); caption('Could not start recording. Tap Record again.', 2000); }
+    finally { recStarting.current = false; }
   };
   const stopRec = () => {
     const mr = recorder.current; recorder.current = null; setRec(null); haptic(15);
     if (mr && mr.state !== 'inactive') { try { mr.requestData(); } catch { /* ignore */ } try { mr.stop(); } catch { /* ignore */ } }
-    if (recMic.current) { try { recMic.current.src.disconnect(); } catch { /* ignore */ } recMic.current.stream.getTracks().forEach((t) => t.stop()); recMic.current = null; }
   };
   useEffect(() => {
     if (!rec) return;
