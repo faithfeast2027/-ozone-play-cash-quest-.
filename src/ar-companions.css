@@ -104,7 +104,7 @@
 .acc-hat { top: -12%; font-size: calc(var(--h) * .26); }
 .acc-hat.hat_halo { top: -16%; }
 .acc-face { top: 13%; font-size: calc(var(--h) * .17); opacity: .95; }
-.arc-shop { max-height: 58vh; overflow-y: auto; }
+.arc-shop { overflow-y: auto; }
 .arc-sparks { margin-left: auto; margin-right: 8px; font-size: 12px; font-weight: 700; color: #ffe066; }
 .arc-shop-who { display: flex; gap: 8px; margin: 8px 0; }
 .arc-shop-who button { width: 44px; height: 44px; border-radius: 12px; border: 2px solid transparent; background: rgba(255, 255, 255, .08); padding: 2px; overflow: hidden; }
@@ -150,3 +150,14 @@
 .arc-hearts { position: absolute; right: 26px; z-index: 9; width: 40px; height: 0; pointer-events: none; }
 .arc-hearts span { position: absolute; bottom: 0; left: 0; font-size: 22px; animation: arc-heart-up 2s ease-out forwards; }
 @keyframes arc-heart-up { 0% { transform: translate(0, 0) scale(.6); opacity: 0; } 15% { opacity: 1; transform: translate(calc(var(--x) * .3), -30px) scale(1.1); } 100% { transform: translate(var(--x), -260px) scale(.9); opacity: 0; } }
+
+/* Panels always fit the phone screen and scroll inside themselves (Oct 24 fix). */
+.arc-fit { --top-room: max(76px, calc(env(safe-area-inset-top) + 64px)); bottom: min(var(--b, 150px), 42vh); bottom: min(var(--b, 150px), 42dvh);
+  max-height: calc(100vh - min(var(--b, 150px), 42vh) - var(--top-room)); max-height: calc(100dvh - min(var(--b, 150px), 42dvh) - var(--top-room));
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+.arc-chat.arc-fit { overflow: visible; display: flex; flex-direction: column; justify-content: flex-end; }
+.arc-chat.arc-fit .arc-chat-feed { max-height: none; flex: 1 1 auto; min-height: 0; pointer-events: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.arc-chat.arc-fit > * { flex-shrink: 0; }
+.arc-chat.arc-fit > .arc-chat-feed { flex-shrink: 1; }
+.arc-dock { left: 12px; justify-content: flex-end; flex-wrap: wrap; row-gap: 6px; }
+@media (max-width: 380px) { .arc-dock-btn { padding: 7px 9px; font-size: 12px; } }

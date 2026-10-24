@@ -381,7 +381,7 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather
       </div>
 
       {chatOpen && (
-        <div className="arc-chat" style={{ bottom: bottomOffset + 56 }}>
+        <div className="arc-chat arc-fit" style={{ ['--b' as string]: `${bottomOffset + 56}px` }}>
           <div className="arc-chat-feed" aria-live="polite">
             {feed.map((m) => { const b = m.who === 'me' ? null : AR_BUDDIES.find((x) => x.id === m.who);
               return <div key={m.k} className={`arc-msg ${m.who === 'me' ? 'me' : ''}`}>
@@ -416,7 +416,7 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather
           finally { setBuying(null); }
         };
         return (
-          <div className="arc-picker arc-shop" style={{ bottom: bottomOffset + 58 }}>
+          <div className="arc-picker arc-shop arc-fit" style={{ ['--b' as string]: `${bottomOffset + 58}px` }}>
             <div className="arc-picker-head"><b><ShoppingBag size={13} /> BUDDY SHOP</b><span className="arc-sparks">⚡ {sparks ?? '—'}</span><button onClick={() => setShopOpen(false)} aria-label="Close"><X size={14} /></button></div>
             <div className="arc-shop-who">
               {AR_BUDDIES.map((b) => <button key={b.id} className={target.id === b.id ? 'on' : ''} onClick={() => setShopFor(b.id)} aria-label={`Dress ${b.name}`}><img src={b.img} alt="" /></button>)}
@@ -433,7 +433,7 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather
       })()}
 
       {picker && (
-        <div className="arc-picker" style={{ bottom: bottomOffset + 58 }}>
+        <div className="arc-picker arc-fit" style={{ ['--b' as string]: `${bottomOffset + 58}px` }}>
           <div className="arc-picker-head"><b><Sparkles size={13} /> WALK WITH ME</b><button onClick={() => setPicker(false)} aria-label="Close"><X size={14} /></button></div>
           <div className="arc-grid">
             {AR_BUDDIES.map((b) => (
