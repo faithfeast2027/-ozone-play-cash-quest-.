@@ -5,7 +5,9 @@ import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 
 const STAMP = 'ozone_cloud_stamp';
-const FIXED = ['ozone_buddy_levels_v1', 'ozone_buddy_shop_v1', 'ozone_ar_buddy_mode', 'ozone_ar_buddy_pick', 'ozone_ar_buddy_voice', 'ozone_a11y_v1', 'ozone_last_tab'];
+const FIXED = ['ozone_buddy_levels_v1', 'ozone_buddy_shop_v1', 'ozone_ar_buddy_pick', 'ozone_ar_buddy_voice', 'ozone_last_tab'];
+// Device settings (buddy show/hide, Reduce motion) stay on the device: syncing them let an old
+// setting from another phone switch the buddies off again after every sign-in.
 const keysFor = (uid: string) => [`ozone_daily_${uid}`, `ozone_xp_${uid}`, ...FIXED];
 
 type Save = { t: number; d: Record<string, string> };

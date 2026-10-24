@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { sfx, haptic } from '@/lib/sfx';
 import '@/ar-drops.css';
 import ARCompanions from '@/components/ARCompanions';
+import BuddyBoundary from '@/components/BuddyBoundary';
 
 // Pokémon-Go style "AR" view for Live Map sponsored spark drops.
 // No WebXR: rear camera via getUserMedia + compass (DeviceOrientation) + GPS (watchPosition),
@@ -408,7 +409,9 @@ export default function ARDrops({ onClose, onCollect, orientation }: {
       )}
 
       {/* Walk With Me: buddies walk beside the player */}
+      <BuddyBoundary>
       <ARCompanions celebrate={celebrate} weather={weather?.kind} bottomOffset={geo === 'on' && fix && (showList || !compassOn) ? Math.round((typeof window !== 'undefined' ? window.innerHeight : 800) * 0.48) + 16 : 88} />
+      </BuddyBoundary>
 
       {burst && (
         <div className="ar-burst" key={burst.n} style={{ left: burst.x, top: burst.y }}>

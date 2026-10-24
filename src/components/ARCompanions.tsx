@@ -3,7 +3,7 @@ import { Users, Music2, Sparkles, X, Volume2, VolumeX, ShoppingBag, MessageCircl
 import { think, chime, clean, type BuddyAction } from '@/lib/buddyBrain';
 import { SHOP, buy, wear, useShop, itemById, wornIcon, sparkBalance, type ShopItem } from '@/lib/buddyShop';
 import { sfx, haptic, isSfxOn, getVoiceVolume, setVoiceVolume, useVoiceVolume, setSfxVolume, useSoundSettings, unlockAudio } from '@/lib/sfx';
-import { useA11y } from '@/lib/a11y';
+import { useA11y, setA11y, getA11y } from '@/lib/a11y';
 import type { PersonaId } from '@/lib/characters';
 import { reportBuddyActivity } from '@/lib/progress';
 import { addXp, allBuddies, has, nextUnlock, xpToNext, MAX_LEVEL, type BuddyProgress } from '@/lib/buddyLevels';
@@ -32,6 +32,16 @@ const MODE_KEY = 'ozone_ar_buddy_mode';
 const PICK_KEY = 'ozone_ar_buddy_pick';
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
+// One-time repair (Oct 24, 2026): cloud sync used to carry "Hide buddies" and Reduce motion
+// between accounts and phones, which kept switching the buddies off. Wake them back up once.
+(() => {
+  try {
+    if (localStorage.getItem('ozone_buddy_fix_v3')) return;
+    localStorage.setItem('ozone_buddy_fix_v3', '1');
+    if (localStorage.getItem(MODE_KEY) === 'off') localStorage.setItem(MODE_KEY, 'one');
+    if (getA11y().reduceMotion) setA11y({ reduceMotion: false });
+  } catch { /* ignore */ }
+})();
 const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
 
 const LINES: Record<PersonaId, string[]> = {
@@ -357,6 +367,12 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather
         </div>
       )}
 
+      {(reduced || mode === 'off') && (
+        <button className="ar-btn arc-dock-btn arc-wake" style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: bottomOffset + 52, zIndex: 6, background: '#ffd23f', color: '#132019', fontWeight: 800 }}
+          onClick={() => { sfx.tap(); if (reduced) setA11y({ reduceMotion: false }); if (mode === 'off') choose('one', sel); }}>
+          <Sparkles size={15} /> {mode === 'off' ? 'Buddies are hidden · Bring them back' : 'Buddies are resting (Reduce motion) · Wake them up'}
+        </button>
+      )}
       <div className="arc-dock" style={{ bottom: bottomOffset + 6 }}>
         {shown.length > 0 && <button className="ar-btn arc-dock-btn" onClick={danceParty}><Music2 size={15} /> Dance</button>}
         <button className={`ar-btn arc-dock-btn ${chatOpen ? 'on' : ''}`} onClick={openChat}><MessageCircle size={15} /> Chat</button>
