@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Users, Music2, Sparkles, X, Volume2, VolumeX, ShoppingBag, MessageCircle, Mic, Send, Heart } from 'lucide-react';
 import { think, chime, clean, type BuddyAction } from '@/lib/buddyBrain';
+import { speakAs } from '@/lib/voices';
 import { SHOP, VAULT, buyWithTreasure, buy, wear, useShop, itemById, wornIcon, sparkBalance, type ShopItem } from '@/lib/buddyShop';
 import { sfx, haptic, isSfxOn, getVoiceVolume, setVoiceVolume, useVoiceVolume, setSfxVolume, useSoundSettings, unlockAudio } from '@/lib/sfx';
 import { useA11y, setA11y, getA11y } from '@/lib/a11y';
@@ -64,25 +65,9 @@ const IDLE_TALK: Record<PersonaId, string[]> = {
   ember: ['Rest up, then we go again.', 'I\'m keeping it warm for ya.'],
   nova: ['Peaceful here.', 'Take your time, star.'],
 };
-// each character's speaking voice (Web Speech API)
-const VOICE: Record<PersonaId, { pitch: number; rate: number }> = {
-  ozone: { pitch: 0.75, rate: 1.0 },
-  volt: { pitch: 1.15, rate: 1.25 },
-  ember: { pitch: 1.2, rate: 1.05 },
-  nova: { pitch: 1.5, rate: 0.95 },
-};
 const VOICE_KEY = 'ozone_ar_buddy_voice';
-function speak(id: PersonaId, text: string) {
-  try {
-    const synth = window.speechSynthesis; if (!synth) return;
-    synth.cancel();
-    const u = new SpeechSynthesisUtterance(text.replace(/[^\w\s.,!?']/g, ''));
-    const v = VOICE[id]; u.pitch = v.pitch; u.rate = v.rate; u.volume = getVoiceVolume();
-    const en = synth.getVoices().filter((x) => x.lang?.toLowerCase().startsWith('en'));
-    if (en.length) u.voice = en[['ozone', 'volt', 'ember', 'nova'].indexOf(id) % en.length] ?? en[0];
-    synth.speak(u);
-  } catch { /* speech unsupported */ }
-}
+// Clear, gendered voices live in voices.ts (guys get guy voices, gyals get girl voices).
+function speak(id: PersonaId, text: string) { speakAs(id, text); }
 
 /** Detects walking from accelerometer swings (works without GPS speed). */
 function useWalking(onStep?: () => void) {
