@@ -3,6 +3,7 @@ import { Users, Music2, Sparkles, X, Volume2, VolumeX } from 'lucide-react';
 import { sfx, haptic, isSfxOn } from '@/lib/sfx';
 import { prefersReducedMotion } from '@/lib/juice';
 import type { PersonaId } from '@/lib/characters';
+import { addXp, allBuddies, has, nextUnlock, xpToNext, MAX_LEVEL, type BuddyProgress } from '@/lib/buddyLevels';
 import '@/ar-companions.css';
 
 // "Walk With Me" — the crew walks beside you in AR Drops.
@@ -16,8 +17,11 @@ export const AR_BUDDIES: Buddy[] = [
   { id: 'ember', name: 'Ember', img: '/assets/ar/ember.webp', move: 'flame', moveLabel: 'Fire spin' },
   { id: 'nova', name: 'Nova', img: '/assets/ar/nova.webp', move: 'float', moveLabel: 'Star float' },
 ];
-const DANCES = ['groove', 'bounce', 'spin', 'wiggle', 'shuffle', 'floss'] as const;
-type Dance = (typeof DANCES)[number];
+const BASE_DANCES = ['groove', 'bounce', 'spin', 'wiggle', 'shuffle', 'floss'] as const;
+const UNLOCK_DANCES = ['moonwalk', 'robot', 'helicopter'] as const;
+type Dance = (typeof BASE_DANCES)[number] | (typeof UNLOCK_DANCES)[number];
+/** Dances a buddy at this level knows. */
+const dancesFor = (level: number): Dance[] => [...BASE_DANCES, ...UNLOCK_DANCES.filter((d) => has(level, d))];
 type Mode = 'off' | 'one' | 'all';
 type Act = { kind: 'walk' | 'idle' | 'dance' | 'move'; dance?: Dance; n: number };
 
@@ -67,8 +71,9 @@ function speak(id: PersonaId, text: string) {
 }
 
 /** Detects walking from accelerometer swings (works without GPS speed). */
-function useWalking() {
+function useWalking(onStep?: () => void) {
   const [walking, setWalking] = useState(false);
+  const stepRef = useRef(onStep); stepRef.current = onStep;
   useEffect(() => {
     let lastStep = 0; let prev = 0; let rising = false;
     const onMotion = (e: DeviceMotionEvent) => {
@@ -76,7 +81,7 @@ function useWalking() {
       const m = Math.hypot(a.x ?? 0, a.y ?? 0, a.z ?? 0);
       const now = performance.now();
       if (m > prev && m > 11.2) rising = true;
-      if (rising && m < prev) { rising = false; if (now - lastStep > 280) lastStep = now; }
+      if (rising && m < prev) { rising = false; if (now - lastStep > 280) { lastStep = now; stepRef.current?.(); } }
       prev = m;
     };
     window.addEventListener('devicemotion', onMotion);
@@ -99,11 +104,40 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96 }: { cel
   const [picker, setPicker] = useState(false);
   const [acts, setActs] = useState<Record<string, Act>>({});
   const [bubble, setBubble] = useState<{ id: PersonaId; text: string; n: number } | null>(null);
-  const walking = useWalking();
+  const [levels, setLevels] = useState<Record<string, BuddyProgress>>(() => allBuddies(AR_BUDDIES.map((b) => b.id)));
+  const [levelUp, setLevelUp] = useState<{ id: PersonaId; level: number; n: number } | null>(null);
+  const shownRef = useRef<Buddy[]>([]);
+  const sayRef = useRef<(id: PersonaId, text: string, voice?: boolean) => void>(() => {});
+  const stepBuf = useRef(0);
+  const gainXp = useCallback((ids: PersonaId[], amount: number, tap = false) => {
+    const next: Record<string, BuddyProgress> = {};
+    let announce: { id: PersonaId; level: number; unlock?: string } | null = null;
+    for (const id of ids) {
+      const r = addXp(id, amount, tap);
+      next[id] = r.progress;
+      if (r.leveled.length) announce = { id, level: r.progress.level, unlock: r.gained[r.gained.length - 1]?.label };
+    }
+    setLevels((s) => ({ ...s, ...next }));
+    if (announce) {
+      const a = announce;
+      sfx.combo(5); haptic([20, 40, 20, 40, 60]);
+      setLevelUp({ id: a.id, level: a.level, n: Date.now() });
+      window.setTimeout(() => setLevelUp((l) => (l && l.id === a.id ? null : l)), 3200);
+      const name = AR_BUDDIES.find((b) => b.id === a.id)?.name ?? '';
+      sayRef.current(a.id, a.unlock ? `Level ${a.level}! Unlocked ${a.unlock}!` : `${name} hit level ${a.level}!`);
+    }
+  }, []);
+  // 1 XP per 5 steps for each buddy walking with you
+  const walking = useWalking(useCallback(() => {
+    stepBuf.current += 1;
+    if (stepBuf.current >= 5) { stepBuf.current = 0; const ids = shownRef.current.map((b) => b.id); if (ids.length) gainXp(ids, 1); }
+  }, [gainXp]));
   const idleSince = useRef(performance.now());
   const bubbleTimer = useRef<number | null>(null);
 
   const shown = useMemo(() => (mode === 'off' ? [] : mode === 'all' ? AR_BUDDIES : AR_BUDDIES.filter((b) => b.id === sel)), [mode, sel]);
+  shownRef.current = shown;
+  const lv = (id: PersonaId) => levels[id]?.level ?? 1;
 
   const setAct = useCallback((id: string, a: Omit<Act, 'n'>, ms?: number) => {
     const n = Date.now() + Math.random();
@@ -120,6 +154,7 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96 }: { cel
     if (bubbleTimer.current) window.clearTimeout(bubbleTimer.current);
     bubbleTimer.current = window.setTimeout(() => setBubble(null), 2400);
   }, []);
+  sayRef.current = say;
 
   // walking vs idle: walk-cycle while moving, spontaneous dances after standing still
   useEffect(() => {
@@ -141,10 +176,11 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96 }: { cel
       if (walking || !shown.length) return;
       if (performance.now() - idleSince.current < 3500) return;
       const b = pick(shown);
-      setAct(b.id, { kind: 'dance', dance: pick(DANCES) }, 3200);
+      setAct(b.id, { kind: 'dance', dance: pick(dancesFor(lv(b.id))) }, 3200);
     }, 2600);
     return () => window.clearInterval(t);
-  }, [walking, shown, reduced, setAct]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [walking, shown, reduced, setAct, levels]);
 
   // ambient chatter: someone says something every ~25-50 s (more often while walking)
   useEffect(() => {
@@ -164,21 +200,24 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96 }: { cel
   // a drop got collected: everyone celebrates
   useEffect(() => {
     if (!celebrate) return;
-    shown.forEach((b, i) => window.setTimeout(() => setAct(b.id, { kind: 'dance', dance: pick(DANCES) }, 3000), i * 120));
+    shown.forEach((b, i) => window.setTimeout(() => setAct(b.id, { kind: 'dance', dance: pick(dancesFor(lv(b.id))) }, 3000), i * 120));
     if (shown[0]) say(shown[0].id, 'LET\'S GOOO! 🎉');
+    if (shown.length) window.setTimeout(() => gainXp(shown.map((b) => b.id), 50), 900);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [celebrate]);
 
   const danceParty = () => {
     sfx.combo(3); haptic([10, 30, 10]);
-    shown.forEach((b, i) => window.setTimeout(() => setAct(b.id, { kind: 'dance', dance: mode === 'all' ? DANCES[(i + Math.floor(Date.now() / 1000)) % DANCES.length] : pick(DANCES) }, 4200), i * 140));
+    shown.forEach((b, i) => { const d = dancesFor(lv(b.id)); window.setTimeout(() => setAct(b.id, { kind: 'dance', dance: mode === 'all' ? d[(i + Math.floor(Date.now() / 1000)) % d.length] : pick(d) }, 4200), i * 140); });
     if (shown.length) say(pick(shown).id, 'Dance break! 🕺');
+    if (shown.length) gainXp(shown.map((b) => b.id), 3, true);
   };
 
   const signature = (b: Buddy) => {
     sfx.whoosh(); sfx.mascot("happy"); haptic(14);
     setAct(b.id, { kind: 'move' }, 2000);
     say(b.id, pick(LINES[b.id]));
+    gainXp([b.id], 2, true);
   };
 
   const choose = (m: Mode, id?: PersonaId) => {
@@ -198,9 +237,10 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96 }: { cel
         <div className={`arc-lane ${mode === 'all' ? 'crew' : 'solo'}`} style={{ bottom: bottomOffset }}>
           {shown.map((b, i) => {
             const a = acts[b.id] ?? { kind: 'idle', n: 0 };
-            const cls = a.kind === 'move' ? `move-${b.move}` : a.kind === 'dance' ? `dance-${a.dance}` : a.kind;
+            const cls0 = a.kind === 'move' ? `move-${b.move}` : a.kind === 'dance' ? `dance-${a.dance}` : a.kind;
+            const cls = cls0;
             return (
-              <button key={b.id} className={`arc-buddy ${reduced ? 'reduced' : ''}`} style={{ ['--i' as string]: i, animationDelay: `${i * -0.23}s` }}
+              <button key={b.id} className={`arc-buddy ${reduced ? 'reduced' : ''} ${has(lv(b.id), 'aura') ? 'aura' : ''} ${has(lv(b.id), 'evolved') ? 'evolved' : ''} ${has(lv(b.id), 'trail') && a.kind === 'walk' ? 'trail' : ''} ${levelUp?.id === b.id ? 'leveling' : ''}`} style={{ ['--i' as string]: i, animationDelay: `${i * -0.23}s` }}
                 onClick={() => signature(b)} aria-label={`${b.name}: tap for ${b.moveLabel}`}>
                 {bubble?.id === b.id && <span key={bubble.n} className="arc-bubble">{bubble.text}</span>}
                 <span className="arc-drift" style={{ animationDelay: `${i * -1.7}s` }}>
@@ -209,7 +249,10 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96 }: { cel
                   </span>
                   {a.kind === 'move' && <span key={`fx${a.n}`} className={`arc-fx fx-${b.move}`}>{Array.from({ length: 8 }).map((_, k) => <i key={k} style={{ ['--k' as string]: k }} />)}</span>}
                 </span>
+                {has(lv(b.id), 'evolved') && <span className="arc-crown" aria-hidden>👑</span>}
+                {levelUp?.id === b.id && <span key={`lu${levelUp.n}`} className="arc-levelup">LEVEL {levelUp.level}!</span>}
                 <span className="arc-shadow" />
+                <span className="arc-lv">Lv {lv(b.id)}</span>
               </button>
             );
           })}
@@ -227,7 +270,9 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96 }: { cel
           <div className="arc-grid">
             {AR_BUDDIES.map((b) => (
               <button key={b.id} className={`arc-opt ${mode === 'one' && sel === b.id ? 'on' : ''}`} onClick={() => choose('one', b.id)}>
-                <img src={b.img} alt="" /><b>{b.name}</b><small>{b.moveLabel}</small>
+                <img src={b.img} alt="" /><b>{b.name} <span className="arc-lv-inline">Lv {lv(b.id)}</span></b>
+                {(() => { const p = levels[b.id]; const L = p?.level ?? 1; const pct = L >= MAX_LEVEL ? 100 : Math.round(((p?.xp ?? 0) / xpToNext(L)) * 100); const nu = nextUnlock(L);
+                  return <><span className="arc-xp"><i style={{ width: `${pct}%` }} /></span><small>{L >= MAX_LEVEL ? 'Max level · Evolved' : nu ? `Lv ${nu.level}: ${nu.label}` : b.moveLabel}</small></>; })()}
               </button>
             ))}
           </div>
@@ -240,7 +285,7 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96 }: { cel
               {voiceOn ? <Volume2 size={14} /> : <VolumeX size={14} />} {voiceOn ? 'Voices on' : 'Voices off'}
             </button>
           </div>
-          <p className="arc-tip">Walk and they walk with you. Stop and they dance. Tap one for its signature move.</p>
+          <p className="arc-tip">Walk and they walk with you (and earn XP). Collect drops for big XP. Level up to unlock new dances, a sparkle trail, an aura, and their evolved form at Lv 20.</p>
         </div>
       )}
     </>
