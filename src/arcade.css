@@ -207,7 +207,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   /* AR buddies are exempt: their dancing is the feature (in-app Reduce motion still stops them). */
-  *:not(.arc-lane, .arc-lane *, .arw-fx i), *:not(.arc-lane *)::before, *:not(.arc-lane *)::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+  *:not(.arc-lane, .arc-lane *, .arc-loot *, .arc-loot-btn, .arw-fx i), *:not(.arc-lane *)::before, *:not(.arc-lane *)::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
 
 /* Per-game accent glow on hub cards */

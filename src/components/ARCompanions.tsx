@@ -7,6 +7,7 @@ import { useA11y, setA11y, getA11y } from '@/lib/a11y';
 import type { PersonaId } from '@/lib/characters';
 import { reportBuddyActivity } from '@/lib/progress';
 import { addXp, allBuddies, has, nextUnlock, xpToNext, MAX_LEVEL, type BuddyProgress } from '@/lib/buddyLevels';
+import { rollTreasure, useTreasure, TREASURES, STEPS_PER_FIND, treasureCapReached, type TreasureDef } from '@/lib/treasure';
 import '@/ar-companions.css';
 
 // "Walk With Me" — the crew walks beside you in AR Drops.
@@ -132,6 +133,8 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather
   const shownRef = useRef<Buddy[]>([]);
   const sayRef = useRef<(id: PersonaId, text: string, voice?: boolean) => void>(() => {});
   const stepBuf = useRef(0);
+  const lootBuf = useRef(0);
+  const findRef = useRef<() => void>(() => {});
   const gainXp = useCallback((ids: PersonaId[], amount: number, tap = false) => {
     const next: Record<string, BuddyProgress> = {};
     let announce: { id: PersonaId; level: number; unlock?: string } | null = null;
@@ -153,6 +156,8 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather
   // 1 XP per 5 steps for each buddy walking with you
   const walking = useWalking(useCallback(() => {
     stepBuf.current += 1;
+    lootBuf.current += 1;
+    if (lootBuf.current >= STEPS_PER_FIND) { lootBuf.current = 0; findRef.current(); }
     if (stepBuf.current >= 5) { stepBuf.current = 0; const ids = shownRef.current.map((b) => b.id); if (ids.length) { gainXp(ids, 1); reportBuddyActivity('steps', 5); } }
   }, [gainXp]));
   const idleSince = useRef(performance.now());
@@ -180,6 +185,30 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather
     bubbleTimer.current = window.setTimeout(() => setBubble(null), Math.max(2400, text.length * 75));
   }, []);
   sayRef.current = say;
+
+  // --- walk treasure: buddies scoop up coins and rare gems as you walk ---
+  const treasure = useTreasure();
+  const [loot, setLoot] = useState<{ t: TreasureDef; x: number; n: number }[]>([]);
+  const [lootOpen, setLootOpen] = useState(false);
+  const [lootPing, setLootPing] = useState(0);
+  findRef.current = () => {
+    const list = shownRef.current;
+    if (!list.length) return;
+    const t = rollTreasure();
+    if (!t) return;
+    const i = Math.floor(Math.random() * list.length);
+    const b = list[i];
+    const n = Date.now() + Math.random();
+    const x = ((i + 0.5) / list.length) * 100;
+    setLoot((l) => [...l.slice(-5), { t, x, n }]);
+    window.setTimeout(() => setLoot((l) => l.filter((k) => k.n !== n)), 1700);
+    setLootPing(n);
+    gainXp([b.id], t.xp);
+    if (t.id === 'coin') { sfx.coin(Math.floor(Math.random() * 6)); haptic(8); }
+    else if (t.id === 'ruby') { sfx.claim(); haptic([12, 30, 12]); say(b.id, `A ruby! ${t.icon}`, false); }
+    else if (t.id === 'diamond') { sfx.win(); haptic([20, 40, 20]); setAct(b.id, { kind: 'dance', dance: 'spin' }, 1800); say(b.id, `DIAMOND! ${t.icon} Rare find!`); }
+    else { sfx.levelUp(); haptic([30, 50, 30, 50, 80]); list.forEach((x2, k) => window.setTimeout(() => setAct(x2.id, { kind: 'dance', dance: 'floss' }, 2600), k * 120)); say(b.id, `LEGENDARY! A rainbow star gem! ${t.icon}`); }
+  };
 
   // walking vs idle: walk-cycle while moving, spontaneous dances after standing still
   useEffect(() => {
@@ -373,7 +402,28 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather
           <Sparkles size={15} /> {mode === 'off' ? 'Buddies are hidden · Bring them back' : 'Buddies are resting (Reduce motion) · Wake them up'}
         </button>
       )}
+      {loot.length > 0 && (
+        <div className="arc-loot" style={{ bottom: bottomOffset + 70 }} aria-hidden>
+          {loot.map((k) => <span key={k.n} className={`arc-loot-item r-${k.t.id}`} style={{ left: `${k.x}%`, ['--c' as string]: k.t.color }}>{k.t.icon}{k.t.id !== 'coin' && <em>{k.t.rarity}</em>}</span>)}
+        </div>
+      )}
+      {lootOpen && (
+        <div className="arc-picker arc-fit" style={{ ['--b' as string]: `${bottomOffset + 58}px` }}>
+          <div className="arc-picker-head"><b><Sparkles size={13} /> WALK TREASURE</b><button onClick={() => setLootOpen(false)} aria-label="Close"><X size={14} /></button></div>
+          <div className="arc-loot-grid">
+            {TREASURES.map((t) => (
+              <div key={t.id} className={`arc-loot-tile r-${t.id}`} style={{ ['--c' as string]: t.color }}>
+                <span className="arc-loot-ic">{t.icon}</span><b>{treasure.counts[t.id].toLocaleString()}</b><small>{t.name}</small><em>{t.rarity} · +{t.xp} XP</em>
+              </div>
+            ))}
+          </div>
+          <p className="arc-tip">Walk and your buddies scoop up treasure about every {STEPS_PER_FIND} steps. The rarer the gem, the more buddy XP. {treasureCapReached() ? 'Bag is full for today. New finds tomorrow!' : `Found today: ${treasure.today}`}</p>
+        </div>
+      )}
       <div className="arc-dock" style={{ bottom: bottomOffset + 6 }}>
+        <button key={lootPing} className={`ar-btn arc-dock-btn arc-loot-btn ${lootPing ? 'ping' : ''} ${lootOpen ? 'on' : ''}`} onClick={() => { sfx.tap(); setPicker(false); setShopOpen(false); setChatOpen(false); setLootOpen((o) => !o); }} aria-label="Walk treasure">
+          🪙 {treasure.counts.coin}{treasure.counts.ruby + treasure.counts.diamond + treasure.counts.rainbow > 0 && <> · 💎 {treasure.counts.ruby + treasure.counts.diamond + treasure.counts.rainbow}</>}
+        </button>
         {shown.length > 0 && <button className="ar-btn arc-dock-btn" onClick={danceParty}><Music2 size={15} /> Dance</button>}
         <button className={`ar-btn arc-dock-btn ${chatOpen ? 'on' : ''}`} onClick={openChat}><MessageCircle size={15} /> Chat</button>
         <button className="ar-btn arc-dock-btn" onClick={() => { sfx.tap(); setPicker((p) => !p); setShopOpen(false); setChatOpen(false); }}><Users size={15} /> Buddies</button>
