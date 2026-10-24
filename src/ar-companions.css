@@ -179,3 +179,12 @@
 .arc-loot-tile small { font-size: 11px; opacity: .85; }
 .arc-loot-tile em { font: 700 9px 'DM Mono', monospace; font-style: normal; letter-spacing: .06em; text-transform: uppercase; opacity: .7; }
 .arc-loot-tile.r-rainbow { background: linear-gradient(135deg, rgba(255,90,90,.15), rgba(255,210,63,.15), rgba(92,255,157,.15), rgba(127,227,255,.15), rgba(211,139,255,.18)); }
+
+/* Treasure vault in the buddy shop */
+.arc-vault-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 12px 0 8px; flex-wrap: wrap; }
+.arc-vault-head b { color: #7fe3ff; font: 700 11px 'DM Mono', monospace; letter-spacing: .06em; }
+.arc-vault-head span { font-size: 11px; opacity: .85; }
+.arc-item.vault { border-color: rgba(127, 227, 255, .35); background: linear-gradient(160deg, rgba(127,227,255,.10), rgba(211,139,255,.08)); }
+.arc-item.vault.locked { opacity: .55; }
+.arc-rainbow { animation: arc-rainbow 3s linear infinite; }
+@keyframes arc-rainbow { from { filter: hue-rotate(0deg) drop-shadow(0 0 10px #ff5ad1) drop-shadow(0 0 22px #ff5ad1); } to { filter: hue-rotate(360deg) drop-shadow(0 0 10px #ff5ad1) drop-shadow(0 0 22px #ff5ad1); } }

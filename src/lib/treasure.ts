@@ -40,4 +40,14 @@ export function rollTreasure(rand = Math.random): TreasureDef | null {
 export function useTreasure() {
   return useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => stash);
 }
+/** Spend treasure if the stash covers the whole price. Returns false (and spends nothing) otherwise. */
+export function spendTreasure(price: Partial<Record<TreasureId, number>>): boolean {
+  const entries = Object.entries(price) as [TreasureId, number][];
+  if (entries.some(([id, n]) => (stash.counts[id] ?? 0) < n)) return false;
+  const counts = { ...stash.counts };
+  for (const [id, n] of entries) counts[id] -= n;
+  stash = { ...stash, counts }; save();
+  return true;
+}
+export const canAfford = (price: Partial<Record<TreasureId, number>>) => (Object.entries(price) as [TreasureId, number][]).every(([id, n]) => (stash.counts[id] ?? 0) >= n);
 export const treasureCapReached = () => stash.day === today() && stash.today >= DAILY_CAP;

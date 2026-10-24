@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Users, Music2, Sparkles, X, Volume2, VolumeX, ShoppingBag, MessageCircle, Mic, Send, Heart } from 'lucide-react';
 import { think, chime, clean, type BuddyAction } from '@/lib/buddyBrain';
-import { SHOP, buy, wear, useShop, itemById, wornIcon, sparkBalance, type ShopItem } from '@/lib/buddyShop';
+import { SHOP, VAULT, buyWithTreasure, buy, wear, useShop, itemById, wornIcon, sparkBalance, type ShopItem } from '@/lib/buddyShop';
 import { sfx, haptic, isSfxOn, getVoiceVolume, setVoiceVolume, useVoiceVolume, setSfxVolume, useSoundSettings, unlockAudio } from '@/lib/sfx';
 import { useA11y, setA11y, getA11y } from '@/lib/a11y';
 import type { PersonaId } from '@/lib/characters';
 import { reportBuddyActivity } from '@/lib/progress';
 import { addXp, allBuddies, has, nextUnlock, xpToNext, MAX_LEVEL, type BuddyProgress } from '@/lib/buddyLevels';
-import { rollTreasure, useTreasure, TREASURES, STEPS_PER_FIND, treasureCapReached, type TreasureDef } from '@/lib/treasure';
+import { rollTreasure, useTreasure, TREASURES, STEPS_PER_FIND, treasureCapReached, treasureById, type TreasureDef, type TreasureId } from '@/lib/treasure';
 import '@/ar-companions.css';
 
 // "Walk With Me" — the crew walks beside you in AR Drops.
@@ -379,7 +379,7 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather
                   <span key={a.n} className={`arc-body ${cls}`} style={{ animationDelay: a.kind === 'walk' || a.kind === 'idle' ? `${i * -0.19}s` : '0s' }}>
                     {(() => { const w = shop.worn[b.id] ?? {}; const glow = itemById(w.glow); const hat = itemById(w.hat); const face = itemById(w.face);
                       return <>
-                        <img src={b.img} alt="" draggable={false} style={glow?.color ? { filter: `drop-shadow(0 0 10px ${glow.color}) drop-shadow(0 0 22px ${glow.color}) drop-shadow(0 6px 10px rgba(0,0,0,.45))` } : undefined} />
+                        <img src={b.img} alt="" draggable={false} className={glow?.rainbow ? 'arc-rainbow' : undefined} style={glow?.color ? { filter: `drop-shadow(0 0 10px ${glow.color}) drop-shadow(0 0 22px ${glow.color}) drop-shadow(0 6px 10px rgba(0,0,0,.45))` } : undefined} />
                         {hat && <span className={`arc-acc acc-hat ${hat.id}`} aria-hidden>{wornIcon(hat)}</span>}
                         {face && <span className={`arc-acc acc-face ${face.id}`} aria-hidden>{wornIcon(face)}</span>}
                       </>; })()}
@@ -460,6 +460,11 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather
         const worn = shop.worn[target.id] ?? {};
         const act = async (it: ShopItem) => {
           if (shop.owned.includes(it.id)) { wear(target.id, it); sfx.tap(); return; }
+          if (it.treasure) {
+            try { buyWithTreasure(it, target.id); sfx.win(); haptic([20, 40, 20]); say(target.id, `${it.name}! Straight from the vault! ${it.icon}`); setShopMsg(''); }
+            catch (e) { setShopMsg(e instanceof Error ? e.message : 'Not enough treasure yet.'); }
+            return;
+          }
           setBuying(it.id); setShopMsg('');
           try { await buy(it, target.id); sfx.coin(); haptic([12, 30, 12]); say(target.id, `Ooh, ${it.name}! I love it!`); sparkBalance().then(setSparks); }
           catch (e) { setShopMsg(e instanceof Error ? e.message : 'Purchase failed.'); }
@@ -475,6 +480,15 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather
               {SHOP.map((it) => { const own = shop.owned.includes(it.id); const on = worn[it.slot] === it.id;
                 return <button key={it.id} className={`arc-item ${on ? 'on' : ''}`} disabled={buying === it.id} onClick={() => act(it)}>
                   <span className="arc-item-ic">{it.icon}</span><b>{it.name}</b><small>{on ? 'Wearing' : own ? 'Wear' : `⚡ ${it.cost}`}</small>
+                </button>; })}
+            </div>
+            <div className="arc-vault-head"><b>💎 TREASURE VAULT</b><span>🪙 {treasure.counts.coin} · ♦️ {treasure.counts.ruby} · 💎 {treasure.counts.diamond} · 🌈 {treasure.counts.rainbow}</span></div>
+            <div className="arc-shop-grid">
+              {VAULT.map((it) => { const own = shop.owned.includes(it.id); const on = worn[it.slot] === it.id;
+                const price = (Object.entries(it.treasure ?? {}) as [TreasureId, number][]).map(([id, n]) => `${treasureById(id).icon} ${n}`).join(' ');
+                const afford = (Object.entries(it.treasure ?? {}) as [TreasureId, number][]).every(([id, n]) => treasure.counts[id] >= n);
+                return <button key={it.id} className={`arc-item vault ${on ? 'on' : ''} ${!own && !afford ? 'locked' : ''}`} onClick={() => act(it)}>
+                  <span className="arc-item-ic">{it.icon}</span><b>{it.name}</b><small>{on ? 'Wearing' : own ? 'Wear' : price}</small>
                 </button>; })}
             </div>
             <p className="arc-tip">{shopMsg || `Dressing ${target.name}. Buy once, then any buddy can wear it. Tap again to take it off.`}</p>

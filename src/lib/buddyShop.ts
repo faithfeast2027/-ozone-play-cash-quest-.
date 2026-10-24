@@ -2,9 +2,10 @@
 // validates the balance). Ownership + what each buddy wears live in localStorage and ride cloud save.
 import { useSyncExternalStore } from 'react';
 import { creditSparks, fetchWallet, getActivePlayerId } from '@/lib/supabase';
+import { spendTreasure, type TreasureId } from '@/lib/treasure';
 
 export type Slot = 'hat' | 'face' | 'glow';
-export type ShopItem = { id: string; slot: Slot; name: string; icon: string; cost: number; color?: string };
+export type ShopItem = { id: string; slot: Slot; name: string; icon: string; cost: number; color?: string; treasure?: Partial<Record<TreasureId, number>>; rainbow?: boolean };
 export const SHOP: ShopItem[] = [
   { id: 'hat_cap', slot: 'hat', name: 'Ball Cap', icon: '🧢', cost: 40 },
   { id: 'hat_party', slot: 'hat', name: 'Party Hat', icon: '🥳', cost: 60 },
@@ -19,10 +20,19 @@ export const SHOP: ShopItem[] = [
   { id: 'glow_ice', slot: 'glow', name: 'Ice Glow', icon: '🧊', cost: 100, color: '#6fd8ff' },
   { id: 'glow_royal', slot: 'glow', name: 'Royal Glow', icon: '💜', cost: 150, color: '#b07bff' },
 ];
-const HAT_ICON: Record<string, string> = { hat_cap: '🧢', hat_party: '🎉', hat_cowboy: '🤠', hat_top: '🎩', hat_halo: '✨' };
-const FACE_ICON: Record<string, string> = { face_shades: '🕶️', face_specs: '👓', face_star: '⭐' };
+/** Treasure vault: exclusive gear only buyable with walk treasure (never sparks). */
+export const VAULT: ShopItem[] = [
+  { id: 'hat_gold_crown', slot: 'hat', name: 'Gold Crown', icon: '👑', cost: 0, treasure: { coin: 150 } },
+  { id: 'face_ruby_goggles', slot: 'face', name: 'Ruby Goggles', icon: '🥽', cost: 0, treasure: { ruby: 20 } },
+  { id: 'glow_ruby', slot: 'glow', name: 'Ruby Glow', icon: '♦️', cost: 0, color: '#ff3b5c', treasure: { ruby: 30 } },
+  { id: 'hat_diamond_tiara', slot: 'hat', name: 'Diamond Tiara', icon: '💎', cost: 0, treasure: { diamond: 12 } },
+  { id: 'glow_diamond', slot: 'glow', name: 'Diamond Glow', icon: '💠', cost: 0, color: '#7fe3ff', treasure: { diamond: 10 } },
+  { id: 'glow_rainbow', slot: 'glow', name: 'Rainbow Aura', icon: '🌈', cost: 0, color: '#ff5ad1', rainbow: true, treasure: { rainbow: 2 } },
+];
+const HAT_ICON: Record<string, string> = { hat_cap: '🧢', hat_party: '🎉', hat_cowboy: '🤠', hat_top: '🎩', hat_halo: '✨', hat_gold_crown: '👑', hat_diamond_tiara: '💎' };
+const FACE_ICON: Record<string, string> = { face_shades: '🕶️', face_specs: '👓', face_star: '⭐', face_ruby_goggles: '🥽' };
 export const wornIcon = (item: ShopItem) => (item.slot === 'hat' ? HAT_ICON[item.id] : item.slot === 'face' ? FACE_ICON[item.id] : item.icon);
-export const itemById = (id?: string | null) => SHOP.find((i) => i.id === id) ?? null;
+export const itemById = (id?: string | null) => SHOP.find((i) => i.id === id) ?? VAULT.find((i) => i.id === id) ?? null;
 
 type State = { owned: string[]; worn: Record<string, Partial<Record<Slot, string>>> };
 const KEY = 'ozone_buddy_shop_v1';
@@ -44,6 +54,14 @@ export function wear(buddy: string, item: ShopItem) {
 export async function sparkBalance(): Promise<number | null> {
   const pid = getActivePlayerId(); if (!pid) return null;
   try { return (await fetchWallet(pid))?.sparks ?? 0; } catch { return null; }
+}
+
+/** Buy a vault item with walk treasure, then put it on the buddy. */
+export function buyWithTreasure(item: ShopItem, buddy: string) {
+  if (state.owned.includes(item.id)) { wear(buddy, item); return; }
+  if (!item.treasure || !spendTreasure(item.treasure)) throw new Error('Not enough treasure yet. Keep walking!');
+  commit({ ...state, owned: [...state.owned, item.id] });
+  wear(buddy, item);
 }
 
 /** Buy with sparks, then put it on the buddy. Throws a friendly message on failure. */
