@@ -206,7 +206,8 @@
 .player-row.current { box-shadow: 0 0 0 1px rgba(201,138,212,.5), 0 0 24px -6px rgba(201,138,212,.6); }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+  /* AR buddies are exempt: their dancing is the feature (in-app Reduce motion still stops them). */
+  *:not(.arc-body, .arc-drift, .arc-shadow, .arc-fx i, .arc-bubble, .arc-acc, .arw-fx i), *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
 
 /* Per-game accent glow on hub cards */
