@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { locationHelp, type GeoErrCode } from '../lib/geoHelp';
 import maplibregl, { type GeoJSONSource, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { X, Crosshair, Layers, MapPin, Sparkles, Loader2, Home, Footprints, ScanEye } from 'lucide-react';
@@ -62,6 +63,7 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
   const [style, setStyle] = useState<'sat' | '3d'>('sat');
   const [fix, setFix] = useState<Fix | null>(null);
   const [locState, setLocState] = useState<'ask' | 'locating' | 'on' | 'denied'>('ask');
+  const [locErr, setLocErr] = useState<GeoErrCode>(0);
   const [selected, setSelected] = useState<Cell | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
@@ -170,7 +172,8 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
   }, [style, addLayers]);
 
   const startLocation = () => {
-    if (!navigator.geolocation) { setLocState('denied'); return; }
+    if (!navigator.geolocation) { setLocErr(2); setLocState('denied'); return; }
+    if (watchId.current != null) navigator.geolocation.clearWatch(watchId.current);
     setLocState('locating');
     let first = true;
     watchId.current = navigator.geolocation.watchPosition(
@@ -190,7 +193,7 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
           const c = cellOf(f.lat, f.lng); selectedRef.current = c; setSelected(c); renderLayers();
         }
       },
-      () => setLocState('denied'),
+      (err) => { setLocErr(err.code as GeoErrCode); setLocState('denied'); },
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
     );
   };
@@ -274,7 +277,7 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
           <h3 style={{ margin: '8px 0 6px', fontSize: 20 }}>{locState === 'denied' ? 'Location is off' : 'See what’s around you'}</h3>
           <p style={{ margin: '0 0 14px', fontSize: 13, color: '#9badab' }}>
             {locState === 'denied'
-              ? 'Turn on location for this site in your browser settings to check in and earn. You can still browse and buy plots anywhere.'
+              ? `${locationHelp(locErr)} You can still browse and buy plots anywhere.`
               : 'Tap Allow so we can show you on the map. Earn sparks for showing up at real places. Your exact location is never shown to other players.'}
           </p>
           <button className="primary-button" onClick={startLocation} disabled={locState === 'locating'}>

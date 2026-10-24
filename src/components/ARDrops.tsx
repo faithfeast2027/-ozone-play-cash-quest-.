@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { locationHelp, type GeoErrCode } from '../lib/geoHelp';
 import { X, List, Compass, Loader2, Sparkles, CameraOff, Camera, Share2, Download } from 'lucide-react';
 import ARWeather, { useWeather, WEATHER_LABEL } from '@/components/ARWeather';
 import { supabase } from '@/lib/supabase';
@@ -85,6 +86,8 @@ export default function ARDrops({ onClose, onCollect, orientation }: {
   const [cam, setCam] = useState<'starting' | 'on' | 'off'>('starting');
   const [fix, setFix] = useState<ARFix | null>(null);
   const [geo, setGeo] = useState<'locating' | 'on' | 'denied'>('locating');
+  const [geoErr, setGeoErr] = useState<GeoErrCode>(0);
+  const [geoTry, setGeoTry] = useState(0);
   const [compass, setCompass] = useState<'waiting' | 'on' | 'none'>(orientation === 'denied' ? 'none' : 'waiting');
   const [heading, setHeading] = useState(0);
   const [pitch, setPitch] = useState(90);
@@ -180,14 +183,22 @@ export default function ARDrops({ onClose, onCollect, orientation }: {
 
   // --- GPS ---
   useEffect(() => {
-    if (!navigator.geolocation) { setGeo('denied'); return; }
+    if (!navigator.geolocation) { setGeoErr(2); setGeo('denied'); return; }
+    setGeo((g) => (g === 'on' ? g : 'locating'));
+    let lowAcc: number | null = null;
+    const ok = ({ coords }: GeolocationPosition) => { setFix({ lat: coords.latitude, lng: coords.longitude, acc: coords.accuracy }); setGeoErr(0); setGeo('on'); };
     const id = navigator.geolocation.watchPosition(
-      ({ coords }) => { setFix({ lat: coords.latitude, lng: coords.longitude, acc: coords.accuracy }); setGeo('on'); },
-      () => setGeo((g) => (g === 'on' ? g : 'denied')),
+      ok,
+      (err) => {
+        setGeoErr(err.code as GeoErrCode);
+        setGeo((g) => (g === 'on' ? g : 'denied'));
+        // Weak GPS: also listen with low accuracy so indoor players still get a fix.
+        if (err.code !== 1 && lowAcc === null) lowAcc = navigator.geolocation.watchPosition(ok, () => {}, { enableHighAccuracy: false, maximumAge: 30000, timeout: 30000 });
+      },
       { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 },
     );
-    return () => navigator.geolocation.clearWatch(id);
-  }, []);
+    return () => { navigator.geolocation.clearWatch(id); if (lowAcc !== null) navigator.geolocation.clearWatch(lowAcc); };
+  }, [geoTry]);
 
   // --- compass ---
   useEffect(() => {
@@ -363,7 +374,7 @@ export default function ARDrops({ onClose, onCollect, orientation }: {
       {/* status / fallbacks */}
       {geo !== 'on' && (
         <div className="ar-panel center">
-          {geo === 'locating' ? <><Loader2 className="spin" size={18} /> <p>Finding you…</p></> : <p>Location is off. Turn on location for this site in your browser settings to see drops around you.</p>}
+          {geo === 'locating' ? <><Loader2 className="spin" size={18} /> <p>Finding you…</p></> : <><p>{locationHelp(geoErr)}</p><button className="primary-button" onClick={() => setGeoTry((n) => n + 1)}>Try again</button></>}
         </div>
       )}
       {geo === 'on' && compass === 'waiting' && <div className="ar-note top2"><Loader2 className="spin" size={13} /> Calibrating compass… move your phone in a figure-8.</div>}
