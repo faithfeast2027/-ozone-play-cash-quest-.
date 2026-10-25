@@ -1,23 +1,25 @@
 // Talking Buddies: a Talking-Ben-style toy starring Ozone, Volt, Ember and Nova.
 // Pick a buddy and a scene. Poke the newspaper until they fold it, then talk (they repeat you),
 // poke, slap, tickle, swing their graduation picture, call them on the phone, make them eat,
-// drink or burp, or mix test tubes in the chem lab. Record a video of it all and share it.
+// drink or burp, give them a bubble shower, hear them sing, take a boat ride, or mix test tubes
+// in the chem lab. Record a video of it all and share it.
 // Everything runs on the device; the mic audio is never uploaded.
 import { useEffect, useRef, useState } from 'react';
 import { X, Mic, MicOff, Phone, PhoneOff, FlaskConical, Circle, Square, Share2, Download, ChevronLeft } from 'lucide-react';
 import { AR_BUDDIES } from '@/components/ARCompanions';
-import { audioCtx, snd, babble, playVoice, Listener, recordStream, recordInput, voiceAnalyser } from '@/lib/talkAudio';
+import { audioCtx, snd, babble, playVoice, Listener, recordStream, recordInput, voiceAnalyser, sing as singSong } from '@/lib/talkAudio';
 import { speakAs, stopSpeaking, BUDDY_GENDER } from '@/lib/voices';
 import { wornBy, itemById, wornIcon } from '@/lib/buddyShop';
 import { haptic } from '@/lib/sfx';
 
-type AtmoId = 'den' | 'park' | 'beach' | 'space' | 'city' | 'lab';
+type AtmoId = 'den' | 'park' | 'beach' | 'space' | 'city' | 'boat' | 'lab';
 const ATMOS: { id: AtmoId; name: string; emoji: string; css: string }[] = [
   { id: 'den', name: 'Cozy Den', emoji: '🛋️', css: 'linear-gradient(#6b4a35,#3a2619)' },
   { id: 'park', name: 'Ozone Park', emoji: '🌳', css: 'linear-gradient(#7fd3ff,#9be77f)' },
   { id: 'beach', name: 'Beach Day', emoji: '🏖️', css: 'linear-gradient(#8fdcff,#3aa7d8 55%,#f4d58d 56%)' },
   { id: 'space', name: 'Space Station', emoji: '🚀', css: 'linear-gradient(#0b0820,#2b1a5a)' },
   { id: 'city', name: 'Neon City', emoji: '🌃', css: 'linear-gradient(#140a2e,#3d1460)' },
+  { id: 'boat', name: 'Boat Ride', emoji: '⛵', css: 'linear-gradient(#8fdcff,#c9f0ff 55%,#2a9bd6 56%,#13679c)' },
   { id: 'lab', name: 'Chem Lab', emoji: '🧪', css: 'linear-gradient(#dfe9ee,#9fb6c1)' },
 ];
 const SAVE_KEY = 'ozone_talk_v1';
@@ -30,7 +32,8 @@ const TUBES = [
 type Reaction = 'smoke' | 'color' | 'boom' | 'shrink' | 'grow' | 'float' | 'freeze' | 'fire' | 'spin' | 'bubbles';
 const REACTIONS: Reaction[] = ['smoke', 'color', 'boom', 'shrink', 'grow', 'float', 'freeze', 'fire', 'spin', 'bubbles'];
 
-type FxKind = 'face' | 'slap' | 'belly' | 'tickle' | 'feet' | 'hands' | 'eat' | 'drink' | 'belch' | 'hop' | 'shake' | Reaction;
+type FxKind = 'face' | 'slap' | 'belly' | 'tickle' | 'feet' | 'hands' | 'eat' | 'drink' | 'belch' | 'hop' | 'shake' | 'scrub' | Reaction;
+type Bubble = { x: number; y: number; r: number; vx: number; vy: number; ph: number; born: number; max: number };
 type Part = { x: number; y: number; vx: number; vy: number; g: number; life: number; max: number; txt?: string; color?: string; size: number };
 
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
@@ -47,7 +50,22 @@ const LINES = {
   frameFall: ['My picture!', 'Noooo, my graduation picture!'],
   sleep: ['Hmph. Back to my paper.', 'Okay, I\'m reading again.'],
   phone: ['Yes.', 'No.', 'Ho ho ho!', 'Ugh.', 'Yes.', 'No.', 'Uh huh.', 'Really?', 'No way!'],
+  shower: ['Bath time! Rub a dub dub!', 'Shower time! Rub a dub dub!', 'Splish splash, bubble bath!'],
+  scrub: ['Scrub scrub scrub!', 'Bubbles everywhere!', 'Squeaky clean, here I come!', 'Pop the bubbles!'],
+  clean: ['All clean! I smell like bubbles!', 'Squeaky clean and fresh!', 'Ahh, so fresh and so clean!'],
+  boat: ["Ahoy! Let's go for a boat ride!", 'All aboard! Row row, here we go!', 'Ahoy there! The water looks great!'],
+  splash: ['Splash!', 'Whoa, wet!', 'Hey, you splashed me!', 'Ha ha, cold water!'],
+  sings: ['Thank you, thank you!', 'Did you like my song?', 'Encore! Ha ha!'],
 };
+// Original lyrics written for Ozone Play (no borrowed songs). {n} becomes the buddy's name.
+const SONGS: string[][] = [
+  ['Sunny skies and ozone bright', 'I can sing with all my might', 'La la la and la la lee', 'Come and sing along with me!'],
+  ['Coins are jingling, hear them ring', 'Every quest is a happy thing', 'Hop and skip and spin around', 'Best friends make the sweetest sound!'],
+  ['{n} is here to say hello', 'Wave your hands and off we go', 'Ooh ooh ooh and la la la', 'You are a superstar!'],
+  ['Little clouds go floating by', 'Bubbles dancing in the sky', 'Tap your toes and clap with me', 'Happy as a buddy can be!'],
+  ['Brush your teeth and wash your face', 'Then we race to outer space', 'Zoom zoom zoom past every star', 'Look how far we are!'],
+  ['When I am happy I sing this song', 'Dee dee doo, the whole day long', 'Friends are fun and friends are kind', 'You are always on my mind!'],
+];
 const REACT_LINE: Record<Reaction, string> = {
   smoke: 'Cough cough! So smoky!', color: 'Why am I a different color?!', boom: 'Whoa! What happened?!', shrink: "Hey! I'm tiny!",
   grow: 'Whoa, I feel huge!', float: "I'm floating!", freeze: 'So c c cold!', fire: 'Hot hot hot!', spin: 'Whoa, so dizzy!', bubbles: 'Hic! Hic! Bubbles!',
@@ -111,6 +129,9 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
     parts: [] as Part[], food: null as null | { e: string; t0: number; drink: boolean },
     flash: 0, pageTurn: performance.now() + 7000,
     marks: [] as { rx: number; ry: number; e: string; t: number }[], hits: [] as number[], dizzy: 0, potty: null as null | { t0: number },
+    shower: null as null | { t0: number }, bubbles: [] as Bubble[], nextBubble: 0,
+    sing: null as null | { t0: number; dur: number }, nextNote: 0,
+    nextGull: performance.now() + 4000, nextWave: performance.now() + 2500, fishDone: -1,
   }).current;
   const listener = useRef<Listener | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
@@ -119,7 +140,7 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
   const caption = (text: string, dur = 2200) => { S.caption = { text, t0: now(), dur }; };
   const fx = (k: FxKind, dur = 900) => { S.fx = { k, t0: now(), dur }; };
   const mute = () => { if (listener.current) listener.current.muted = true; };
-  const unmuteSoon = () => setTimeout(() => { if (listener.current) listener.current.muted = !(S.awake && !S.tts && S.talk !== 'speaking'); }, 350);
+  const unmuteSoon = () => setTimeout(() => { if (listener.current) listener.current.muted = !(S.awake && !S.tts && S.talk !== 'speaking' && !S.sing); }, 350);
   const say = (text: string, showCap = true) => {
     if (showCap) caption(text, Math.max(1800, text.length * 85));
     S.tts = true; mute();
@@ -144,6 +165,7 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
       l.onStart = () => { S.talk = 'listening'; touch(); };
       l.onPhrase = async (samples, rate) => {
         touch();
+        if (S.sing) { S.talk = 'idle'; return; }
         if (S.phone) { S.talk = 'idle'; setTimeout(() => say(pick(LINES.phone)), 250); return; }
         S.talk = 'speaking'; l.muted = true;
         await playVoice(samples, male ? 0.9 : 1.2, rate);
@@ -155,6 +177,7 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
   };
 
   const [soundOk, setSoundOk] = useState(false);
+  const soundOkRef = useRef(false); soundOkRef.current = soundOk;
   const setSession = (t: string) => { try { const n = navigator as Navigator & { audioSession?: { type: string } }; if (n.audioSession) n.audioSession.type = t; } catch { /* ignore */ } };
   // iPhone needs a real tap to unlock sound and speech; this also makes audio ignore the silent switch where supported.
   const unlockSound = () => {
@@ -174,9 +197,9 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
   useEffect(() => { const i = new Image(); i.src = imgSrc; imgRef.current = i; gradRef.current = i; }, [imgSrc]);
   const geo = (w: number, h: number) => {
     const im = imgRef.current; const a = im && im.naturalWidth ? im.naturalWidth / im.naturalHeight : 0.75;
-    const lab = atmoRef.current === 'lab';
-    const bh = Math.min(h * (lab ? 0.5 : 0.56), (w * 0.72) / a); const bw = bh * a;
-    const baseY = h * (lab ? 0.72 : 0.84);
+    const lab = atmoRef.current === 'lab'; const boat = atmoRef.current === 'boat';
+    const bh = Math.min(h * (lab || boat ? 0.5 : 0.56), (w * 0.72) / a); const bw = bh * a;
+    const baseY = boat ? h * 0.79 + boatBob(now() / 1000) : h * (lab ? 0.72 : 0.84);
     return { bw, bh, cx: w / 2, baseY, top: baseY - bh, left: w / 2 - bw / 2 };
   };
   const frameGeo = (w: number, h: number) => { const fw = Math.min(78, w * 0.19); return { nx: w * 0.83, ny: h * 0.12, fw, fh: fw * 1.25 }; };
@@ -233,6 +256,51 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
     setTimeout(() => { snd.pour(); snd.whoosh(); caption('FLUSH! 🌊', 1300); }, 5800);
     setTimeout(() => { snd.magic(); S.potty = null; say('All done! Now wash your hands!'); const c = canvasRef.current; if (c) { const g = geo(c.clientWidth, c.clientHeight); burst(g.cx, g.top + g.bh * 0.5, 14, { txt: '🫧', g: -60, max: 2, speed: 90, size: 22 }); } }, 7400);
   };
+  // ---------- bubble shower ----------
+  const SHOWER_MS = 9200;
+  const shower = () => {
+    wakeForAction(); if (S.shower || S.potty || S.sing) return; touch(); S.shower = { t0: now() }; S.bubbles = []; S.nextBubble = 0;
+    snd.squeak(); haptic(10); say(pick(LINES.shower));
+    setTimeout(() => { snd.shower(6); fx('scrub', 5800); }, 600);
+    setTimeout(() => { say(pick(LINES.scrub)); touch(); }, 3200);
+    setTimeout(() => { snd.squeak(); }, 6500);
+    setTimeout(() => { snd.rustle(); caption('Towel time! Rub rub rub!', 1700); fx('shake', 1500); touch(); }, 7100);
+    setTimeout(() => { snd.rustle(); }, 7700);
+    setTimeout(() => {
+      S.shower = null; snd.magic(); say(pick(LINES.clean)); touch();
+      const c = canvasRef.current; if (c) { const g = geo(c.clientWidth, c.clientHeight); burst(g.cx, g.top + g.bh * 0.4, 12, { txts: ['✨', '🌟'], g: -30, max: 1.4, speed: 110, size: 22 }); }
+    }, SHOWER_MS);
+  };
+  const popBubble = (i: number) => {
+    const bb = S.bubbles[i]; S.bubbles.splice(i, 1); snd.pop(); haptic(6); touch();
+    burst(bb.x, bb.y, 6, { color: 'rgba(220,245,255,.9)', g: 120, max: 0.45, speed: 120, size: 4 });
+  };
+  // ---------- singing ----------
+  const singNow = () => {
+    wakeForAction(); if (S.sing || S.shower) return; touch(); mute();
+    const lyr = pick(SONGS).map((l) => l.replace('{n}', name));
+    say(pick(['La la la! Here is my song!', 'Ahem! Here I go!', 'This one is for you!']));
+    setTimeout(() => {
+      try { window.speechSynthesis?.cancel(); } catch { /* ignore */ }
+      S.tts = false;
+      const song = singSong(male ? 147 : 262, !male, 4);
+      S.sing = { t0: now(), dur: song.dur * 1000 };
+      song.phrases.forEach((p, i) => setTimeout(() => { caption(`🎵 ${lyr[i] ?? 'La la la'} 🎵`, p.len * 1000 + 250); touch(); }, p.at * 1000));
+      setTimeout(() => { S.sing = null; snd.clap(); say(pick(LINES.sings)); touch(); }, song.dur * 1000);
+    }, 1500);
+  };
+  // ---------- boat ride ----------
+  const splash = (x: number, y: number) => {
+    touch(); snd.splash(); haptic(12);
+    burst(x, y, 14, { colors: ['rgba(255,255,255,.95)', 'rgba(160,225,255,.95)', 'rgba(90,190,240,.9)'], g: 700, max: 0.9, speed: 230, vy: 220, size: 7 });
+    burst(x, y - 8, 2, { txt: '💦', g: 300, max: 0.8, speed: 90, vy: 120, size: 24 });
+    if (S.awake && !S.sing && Math.random() < 0.35) say(pick(LINES.splash));
+  };
+  useEffect(() => {
+    if (atmo !== 'boat' || !soundOkRef.current) return;
+    wakeForAction(); snd.splash(); snd.waves(); const id = setTimeout(() => say(pick(LINES.boat)), 450); return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [atmo]);
   const togglePhone = () => {
     if (!S.phone) {
       wakeForAction(); S.phone = true; setPhone(true); mute(); snd.ring(); touch();
@@ -285,6 +353,8 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
   };
   const onDown = (e: React.PointerEvent) => {
     audioCtx(); const r = (e.target as HTMLElement).getBoundingClientRect(); const x = e.clientX - r.left; const y = e.clientY - r.top;
+    const bi = S.bubbles.findIndex((bb) => Math.hypot(bb.x - x, bb.y - y) < bb.r + 14);
+    if (bi >= 0) { popBubble(bi); ptr.current = null; return; }
     ptr.current = { x, y, t: now(), lx: x, len: 0, dirs: 0, dir: 0, on: hitZone(x, y, r.width, r.height), tickled: false };
   };
   const onMove = (e: React.PointerEvent) => {
@@ -301,7 +371,7 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
       snd.creak(); touch(); if (S.awake && Math.random() < 0.5) say(pick(LINES.frame)); return;
     }
     if (p.on.startsWith('tube')) { tapTube(Number(p.on.slice(4))); return; }
-    if (p.on === 'none') return;
+    if (p.on === 'none') { if (atmoRef.current === 'boat' && y > r.height * 0.62 && dist < 40) splash(x, y); return; }
     if (p.on === 'paper') { pokePaper(); return; }
     if (dist > 40 && dt < 380) { slap(x, y); return; }
     zoneTap(p.on, x, y);
@@ -385,7 +455,7 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
       drawScene(x, w, h, ts, atmoRef.current);
 
       // auto back-to-newspaper after 35s of being ignored
-      if (S.awake && !S.phone && S.talk === 'idle' && !S.tts && t - S.last > 35000) { setAwakeBoth(false); S.paperTarget = 0; snd.rustle(); caption(pick(LINES.sleep), 2000); }
+      if (S.awake && !S.phone && S.talk === 'idle' && !S.tts && !S.sing && !S.shower && t - S.last > 35000) { setAwakeBoth(false); S.paperTarget = 0; snd.rustle(); caption(pick(LINES.sleep), 2000); }
       S.paper += (S.paperTarget - S.paper) * Math.min(1, dt * 6);
       if (!S.awake && t > S.pageTurn) { S.pageTurn = t + 6000 + Math.random() * 6000; S.paperShake = 0.5; snd.rustle(); }
 
@@ -425,11 +495,12 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
           case 'fire': py -= Math.abs(Math.sin(k * 18)) * 40; px += 30 * Math.sin(k * 9); break;
           case 'spin': sx = Math.cos(k * Math.PI * 6); break;
           case 'bubbles': py -= Math.abs(Math.sin(k * 14)) * 10; break;
+          case 'scrub': px += 4 * Math.sin(k * 30); sy *= 1 + 0.03 * Math.sin(k * 44); rot += 0.04 * Math.sin(k * 18); break;
         }
       }
       // talking / listening
       let amp = 0;
-      if (S.talk === 'speaking' && voiceAnalyser) { const a = new Uint8Array(voiceAnalyser.fftSize); voiceAnalyser.getByteTimeDomainData(a); let s = 0; for (const v of a) s += Math.abs(v - 128); amp = Math.min(1, s / a.length / 22); }
+      if ((S.talk === 'speaking' || S.sing) && voiceAnalyser) { const a = new Uint8Array(voiceAnalyser.fftSize); voiceAnalyser.getByteTimeDomainData(a); let s = 0; for (const v of a) s += Math.abs(v - 128); amp = Math.min(1, s / a.length / 22); }
       if (S.tts) amp = 0.4 + 0.4 * Math.abs(Math.sin(ts * 14));
       const chewing = S.fx && (S.fx.k === 'eat' || S.fx.k === 'drink');
       const mouth = chewing ? Math.abs(Math.sin(ts * 16)) : S.fx && (S.fx.k === 'belch' || S.fx.k === 'tickle') ? 0.9 : amp;
@@ -438,10 +509,16 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
       const onPotty = !!S.potty;
       sy *= 1 + amp * 0.07; rot += amp * 0.03 * Math.sin(ts * 9);
       if (S.talk === 'listening') rot += 0.07;
+      const inBoat = atmoRef.current === 'boat';
+      const boatRot = inBoat ? 0.035 * Math.sin(ts * 1.3) : 0; rot += boatRot;
+      if (S.sing) { rot += 0.07 * Math.sin(ts * 2.6); py -= 6 * Math.abs(Math.sin(ts * 5.2)); px += 6 * Math.sin(ts * 2.6);
+        if (t > S.nextNote) { S.nextNote = t + 380 + Math.random() * 260; burst(g.cx + (Math.random() < 0.5 ? -1 : 1) * g.bw * 0.15, g.top + g.bh * 0.3, 1, { txts: ['🎵', '🎶', '🎼'], g: -50, max: 2.2, speed: 45, size: 26 }); } }
+      const sh = S.shower; const sk = sh ? (t - sh.t0) / 1000 : -1;
+      if (sh && sk > 0.5 && sk < 7.2) { x.fillStyle = 'rgba(120,200,255,.35)'; x.beginPath(); x.ellipse(g.cx, g.baseY + 6, g.bw * 0.5 * Math.min(1, (sk - 0.5) / 2), 12, 0, 0, Math.PI * 2); x.fill(); }
 
       if (onPotty) { x.fillStyle = '#f4f7f9'; x.strokeStyle = '#9fb1bb'; x.lineWidth = 3; roundRect(x, g.cx - g.bw * 0.32, g.baseY - g.bh * 0.62, g.bw * 0.64, g.bh * 0.26, 14); x.fill(); x.stroke(); x.lineWidth = 1; py -= g.bh * 0.06; sy *= 0.9; }
       // shadow
-      x.fillStyle = 'rgba(0,0,0,.25)'; x.beginPath(); x.ellipse(g.cx, g.baseY + 4, g.bw * 0.38 * scale, 10 * scale, 0, 0, Math.PI * 2); x.fill();
+      if (!inBoat) { x.fillStyle = 'rgba(0,0,0,.25)'; x.beginPath(); x.ellipse(g.cx, g.baseY + 4, g.bw * 0.38 * scale, 10 * scale, 0, 0, Math.PI * 2); x.fill(); }
       if (im && im.complete && im.naturalWidth) {
         x.save(); x.translate(px, py); x.rotate(rot); x.scale(sx * scale, sy * scale);
         const tint = S.tint && t < S.tint.until ? S.tint : null; if (S.tint && !tint) S.tint = null;
@@ -458,7 +535,30 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
         const worn = wornBy(buddyId); const hat = dr.hat ? null : itemById(worn.hat);
         if (hat) { x.font = `${g.bw * 0.32}px serif`; x.textAlign = 'center'; x.fillText(wornIcon(hat) ?? '', 0, -g.bh * 0.93); }
         if (S.phone) { x.font = `${g.bw * 0.22}px serif`; x.textAlign = 'center'; x.fillText('📱', g.bw * 0.3, -g.bh * 0.74); }
+        // shampoo foam piling up on the head, then towel rub
+        if (sh) {
+          const n = Math.max(0, Math.min(16, Math.floor((sk - 1) * 3))); const fade = sk > 7.2 ? Math.max(0, 1 - (sk - 7.2) / 1.2) : 1;
+          x.globalAlpha = fade;
+          for (let i = 0; i < n; i++) { const a = (i / 16) * Math.PI; const fr = g.bw * (0.06 + ((i * 7) % 5) * 0.012); x.fillStyle = i % 3 ? '#ffffff' : '#e8f6ff'; x.beginPath(); x.arc(Math.cos(a) * g.bw * 0.3, -g.bh * 0.9 - Math.sin(a) * g.bh * 0.07 - (i % 4) * 4, fr, 0, Math.PI * 2); x.fill(); }
+          x.globalAlpha = 1;
+          if (sk > 7 && sk < 9) { const tx = Math.sin(ts * 14) * g.bw * 0.22; x.save(); x.translate(tx, -g.bh * 0.82); x.rotate(-0.15 + 0.1 * Math.sin(ts * 14)); x.fillStyle = '#ff8fb8'; roundRect(x, -g.bw * 0.32, -g.bh * 0.08, g.bw * 0.64, g.bh * 0.17, 10); x.fill(); x.fillStyle = '#ffffff'; x.fillRect(-g.bw * 0.32, -g.bh * 0.03, g.bw * 0.64, g.bh * 0.025); x.fillRect(-g.bw * 0.32, g.bh * 0.03, g.bw * 0.64, g.bh * 0.025); x.restore(); }
+        }
         x.restore();
+      }
+      if (inBoat) drawBoat(x, g, boatRot, ts);
+      // shower head, falling water, rubber duck
+      if (sh) {
+        const sy0 = Math.max(56, g.top - g.bh * 0.12); const slide = sk < 0.5 ? sk / 0.5 : sk > 6.6 ? Math.max(0, 1 - (sk - 6.6) / 0.5) : 1;
+        const hy = -40 + (sy0 + 40) * slide; const hx = g.cx + g.bw * 0.05;
+        x.strokeStyle = '#b8c4cc'; x.lineWidth = 8; x.beginPath(); x.moveTo(hx, -10); x.lineTo(hx, hy - 12); x.stroke(); x.lineWidth = 1;
+        x.fillStyle = '#d9e2e8'; x.strokeStyle = '#8e9ba4'; x.lineWidth = 2; x.beginPath(); x.moveTo(hx - 12, hy - 14); x.lineTo(hx + 12, hy - 14); x.lineTo(hx + 34, hy + 8); x.lineTo(hx - 34, hy + 8); x.closePath(); x.fill(); x.stroke(); x.lineWidth = 1;
+        x.fillStyle = '#6f7d86'; for (let i = -3; i <= 3; i++) { x.beginPath(); x.arc(hx + i * 8, hy + 4, 1.8, 0, Math.PI * 2); x.fill(); }
+        if (sk > 0.5 && sk < 6.6) {
+          const n = Math.ceil(dt * 90);
+          for (let i = 0; i < n; i++) S.parts.push({ x: hx + (Math.random() - 0.5) * 60, y: hy + 8, vx: (Math.random() - 0.5) * 50, vy: 260 + Math.random() * 120, g: 900, life: 0, max: Math.max(0.25, Math.sqrt(2 * Math.max(40, g.baseY - hy) / 900) * 0.85), size: 3 + Math.random() * 2, color: 'rgba(150,215,255,.85)' });
+          if (t > S.nextBubble && S.bubbles.length < 28) { S.nextBubble = t + 170 + Math.random() * 160; S.bubbles.push({ x: g.cx + (Math.random() - 0.5) * g.bw * 0.95, y: g.top + g.bh * (0.15 + Math.random() * 0.65), r: 9 + Math.random() * 15, vx: (Math.random() - 0.5) * 14, vy: -(10 + Math.random() * 30), ph: Math.random() * 6, born: t, max: 5000 + Math.random() * 4000 }); }
+        }
+        if (sk > 0.8 && sk < 8.8) { x.font = `${Math.max(22, g.bw * 0.15)}px serif`; x.textAlign = 'center'; x.fillText('🦆', g.cx - g.bw * 0.42, g.baseY + 2 + 3 * Math.sin(ts * 4)); }
       }
       // newspaper
       if (S.paper < 0.98) drawPaper(x, g, S.paper, S.paperShake, ts);
@@ -483,11 +583,27 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
         x.globalAlpha = 1;
       }
       if (S.parts.length > 250) S.parts.splice(0, S.parts.length - 250);
+      // soap bubbles: drift up, wobble, pop on tap or when they get old
+      for (let i = S.bubbles.length - 1; i >= 0; i--) {
+        const bb = S.bubbles[i]; const age = t - bb.born;
+        if (age > bb.max || bb.y < -bb.r) { S.bubbles.splice(i, 1); if (age > bb.max && Math.random() < 0.5) { snd.pop(); burst(bb.x, bb.y, 4, { color: 'rgba(220,245,255,.9)', g: 120, max: 0.4, speed: 100, size: 3 }); } continue; }
+        bb.x += (bb.vx + 12 * Math.sin(ts * 2 + bb.ph)) * dt; bb.y += bb.vy * dt;
+        const rr = bb.r * Math.min(1, age / 300);
+        x.fillStyle = `hsla(${(ts * 60 + bb.ph * 60) % 360},90%,85%,.22)`; x.beginPath(); x.arc(bb.x, bb.y, rr, 0, Math.PI * 2); x.fill();
+        x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 1.5; x.stroke(); x.lineWidth = 1;
+        x.fillStyle = 'rgba(255,255,255,.9)'; x.beginPath(); x.arc(bb.x - rr * 0.35, bb.y - rr * 0.35, rr * 0.22, 0, Math.PI * 2); x.fill();
+      }
+      // boat ride ambience: seagulls, waves, fish splashes
+      if (inBoat && soundOkRef.current) {
+        if (t > S.nextGull) { S.nextGull = t + 9000 + Math.random() * 9000; snd.gull(); }
+        if (t > S.nextWave) { S.nextWave = t + 5000 + Math.random() * 4000; snd.waves(); }
+      }
+      if (inBoat) { const fc = Math.floor(ts / FISH_PERIOD); const fp = (ts % FISH_PERIOD) / FISH_JUMP; if (fp > 1 && S.fishDone !== fc) { S.fishDone = fc; const f = fishAt(w, h, fc, 1); burst(f.x, h * 0.66, 8, { colors: ['rgba(255,255,255,.9)', 'rgba(150,215,255,.9)'], g: 600, max: 0.6, speed: 120, vy: 140, size: 5 }); if (soundOkRef.current && Math.random() < 0.6) snd.splash(); } }
       // listening ear / speech bubble
       if (S.talk === 'listening') { x.font = '28px serif'; x.textAlign = 'center'; x.fillText('👂', g.cx - g.bw * 0.45, g.top + g.bh * 0.2 + 4 * Math.sin(ts * 8)); }
       if (S.caption) { const ck = (t - S.caption.t0) / S.caption.dur; if (ck >= 1) S.caption = null; else drawBubble(x, S.caption.text, g.cx, Math.max(70, g.top - 14), w, ck); }
       // hint
-      const hint = !S.awake ? 'Poke the newspaper 👆' : S.phone ? 'On the phone 📞 talk to me!' : atmoRef.current === 'lab' ? (S.picked >= 0 ? 'Now pick a second tube 🧪' : 'Tap two test tubes to mix 🧪') : 'Talk, poke, swipe, or tickle me!';
+      const hint = !S.awake ? 'Poke the newspaper 👆' : S.phone ? 'On the phone 📞 talk to me!' : S.shower ? 'Tap the bubbles to pop them! 🫧' : S.sing ? '🎵 Singing for you! 🎵' : atmoRef.current === 'boat' ? 'Tap the water to splash! 🌊' : atmoRef.current === 'lab' ? (S.picked >= 0 ? 'Now pick a second tube 🧪' : 'Tap two test tubes to mix 🧪') : 'Talk, poke, swipe, or tickle me!';
       x.font = "600 13px ui-rounded, system-ui, sans-serif"; x.textAlign = 'center'; x.fillStyle = 'rgba(0,0,0,.35)'; const tw = x.measureText(hint).width + 22; roundRect(x, w / 2 - tw / 2, h * 0.12 - 15, tw, 26, 13); x.fill(); x.fillStyle = '#fff'; x.fillText(hint, w / 2, h * 0.12 + 3);
       if (recorder.current) { x.font = "700 12px ui-rounded, system-ui, sans-serif"; x.textAlign = 'right'; x.fillStyle = 'rgba(255,255,255,.85)'; x.fillText('ozonecashquest.io', w - 12, h - 12); }
       if (S.flash > 0) { x.fillStyle = `rgba(255,255,255,${S.flash})`; x.fillRect(0, 0, w, h); S.flash = Math.max(0, S.flash - dt * 2.5); }
@@ -519,6 +635,8 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
         <button onClick={() => setShowDress((v) => !v)} aria-label="Dress up">👕<small>Dress</small></button>
       </div>
       <div className="tb-side right">
+        <button onClick={shower} aria-label="Bubble shower">🚿<small>Shower</small></button>
+        <button onClick={singNow} aria-label="Sing">🎤<small>Sing</small></button>
         <button className={phone ? 'on' : ''} onClick={togglePhone} aria-label="Phone">{phone ? <PhoneOff size={20} /> : <Phone size={20} />}<small>{phone ? 'Hang up' : 'Call'}</small></button>
         <button className={lab ? 'on' : ''} onClick={toggleLab} aria-label="Chemistry"><FlaskConical size={20} /><small>{lab ? 'Leave lab' : 'Lab'}</small></button>
         <button className={`tb-recbtn ${rec ? 'on' : ''}`} onClick={() => { if (recorder.current || rec) stopRec(); else void startRec(); }} aria-label="Record video">{rec ? <Square size={18} /> : <Circle size={20} />}<small>{rec ? 'Stop' : 'Record'}</small></button>
@@ -543,6 +661,29 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
 }
 
 // ---------- drawing ----------
+const boatBob = (ts: number) => 7 * Math.sin(ts * 1.6) + 3 * Math.sin(ts * 2.7);
+const FISH_PERIOD = 5.5, FISH_JUMP = 1.1;
+function fishAt(w: number, h: number, cycle: number, p: number) {
+  const left = cycle % 2 === 0; const x0 = w * (left ? 0.08 + ((cycle * 37) % 20) / 100 : 0.7 + ((cycle * 37) % 20) / 100);
+  const dir = left ? 1 : -1; return { x: x0 + dir * p * w * 0.1, y: h * 0.66 - Math.sin(Math.PI * p) * h * 0.11, dir, ang: dir * (p - 0.5) * 2.2 };
+}
+function drawBoat(x: CanvasRenderingContext2D, g: { bw: number; bh: number; cx: number; baseY: number }, rot: number, t: number) {
+  const hw = g.bw * 0.82; const top = g.baseY - g.bh * 0.3; const bot = g.baseY + g.bh * 0.06;
+  x.save(); x.translate(g.cx, g.baseY); x.rotate(rot); x.translate(-g.cx, -g.baseY);
+  x.fillStyle = '#c0392b'; x.beginPath(); x.moveTo(g.cx - hw, top); x.lineTo(g.cx + hw, top); x.quadraticCurveTo(g.cx + hw * 0.92, bot, g.cx + hw * 0.55, bot); x.lineTo(g.cx - hw * 0.55, bot); x.quadraticCurveTo(g.cx - hw * 0.92, bot, g.cx - hw, top); x.closePath(); x.fill();
+  x.fillStyle = '#8e2a20'; x.fillRect(g.cx - hw, top - 4, hw * 2, 10);
+  x.fillStyle = '#fff'; x.fillRect(g.cx - hw * 0.9, top + (bot - top) * 0.42, hw * 1.8, 6);
+  x.font = `${Math.max(16, g.bw * 0.13)}px serif`; x.textAlign = 'center'; x.fillText('⚓', g.cx + hw * 0.55, top + (bot - top) * 0.36);
+  x.fillStyle = '#fff'; x.font = `800 ${Math.max(10, g.bw * 0.07)}px ui-rounded, system-ui`; x.fillText('OZONE', g.cx - hw * 0.35, top + (bot - top) * 0.36);
+  x.restore();
+  // front waves lapping over the hull bottom
+  const wy = g.baseY - 4;
+  x.fillStyle = 'rgba(42,155,214,.92)'; x.beginPath(); x.moveTo(g.cx - hw * 1.4, wy + 40);
+  for (let i = -hw * 1.4; i <= hw * 1.4; i += 8) x.lineTo(g.cx + i, wy + 6 * Math.sin(i / 22 + t * 2.4));
+  x.lineTo(g.cx + hw * 1.4, wy + 40); x.closePath(); x.fill();
+  x.strokeStyle = 'rgba(255,255,255,.8)'; x.lineWidth = 3; x.beginPath(); for (let i = -hw * 1.4; i <= hw * 1.4; i += 8) x.lineTo(g.cx + i, wy + 6 * Math.sin(i / 22 + t * 2.4)); x.stroke(); x.lineWidth = 1;
+}
+
 function roundRect(x: CanvasRenderingContext2D, X: number, Y: number, W: number, H: number, r: number) {
   x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + W, Y, X + W, Y + H, r); x.arcTo(X + W, Y + H, X, Y + H, r); x.arcTo(X, Y + H, X, Y, r); x.arcTo(X, Y, X + W, Y, r); x.closePath();
 }
@@ -579,6 +720,25 @@ function drawScene(x: CanvasRenderingContext2D, w: number, h: number, t: number,
     x.fillStyle = '#ff8fd0'; x.beginPath(); x.arc(w * 0.15, h * 0.25, 40, 0, Math.PI * 2); x.fill(); x.strokeStyle = 'rgba(255,255,255,.6)'; x.lineWidth = 4; x.beginPath(); x.ellipse(w * 0.15, h * 0.25, 64, 14, -0.3, 0, Math.PI * 2); x.stroke(); x.lineWidth = 1;
     x.fillStyle = lin(x, floor, h, [[0, '#4a5170'], [1, '#262a3d']]); x.fillRect(0, floor, w, h - floor);
     for (let i = 0; i < w; i += 60) { x.fillStyle = (Math.floor(t * 2) + i / 60) % 3 === 0 ? '#5cff9d' : '#2c3350'; x.fillRect(i + 20, floor + 10, 8, 8); }
+  } else if (id === 'boat') {
+    const sea = h * 0.6;
+    x.fillStyle = lin(x, 0, sea, [[0, '#5ec4ff'], [1, '#d8f3ff']]); x.fillRect(0, 0, w, sea);
+    x.fillStyle = 'rgba(255,230,120,.35)'; x.beginPath(); x.arc(w * 0.78, h * 0.16, 50 + 4 * Math.sin(t * 2), 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#ffd34d'; x.beginPath(); x.arc(w * 0.78, h * 0.16, 32, 0, Math.PI * 2); x.fill();
+    for (let i = 0; i < 3; i++) { const cx = ((t * 10 + i * w * 0.45) % (w + 160)) - 80; x.fillStyle = 'rgba(255,255,255,.92)'; [0, 22, 44].forEach((o) => { x.beginPath(); x.arc(cx + o, h * (0.07 + i * 0.07) + (o === 22 ? -8 : 0), 17, 0, Math.PI * 2); x.fill(); }); }
+    x.fillStyle = '#5aa86a'; x.beginPath(); x.ellipse(w * 0.12, sea, w * 0.16, h * 0.05, 0, Math.PI, 0); x.fill();
+    x.fillStyle = '#7a4f2a'; x.fillRect(w * 0.1, sea - h * 0.11, 4, h * 0.07); x.font = '26px serif'; x.textAlign = 'center'; x.fillText('🌴', w * 0.11, sea - h * 0.08);
+    // seagulls
+    x.strokeStyle = '#2b2b2b'; x.lineWidth = 2;
+    for (let i = 0; i < 3; i++) { const gx = ((t * (22 + i * 7) + i * w * 0.4) % (w + 80)) - 40; const gy = h * (0.2 + i * 0.06) + 6 * Math.sin(t * 1.5 + i); const fl = 5 * Math.sin(t * 7 + i); x.beginPath(); x.moveTo(gx - 10, gy - fl); x.quadraticCurveTo(gx - 5, gy - 6, gx, gy); x.quadraticCurveTo(gx + 5, gy - 6, gx + 10, gy - fl); x.stroke(); }
+    x.lineWidth = 1;
+    x.fillStyle = lin(x, sea, h, [[0, '#3cb0e6'], [1, '#0f5f92']]); x.fillRect(0, sea, w, h - sea);
+    x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 2.5;
+    for (let r = 0; r < 6; r++) { x.beginPath(); const yy = sea + 10 + r * (h - sea) / 6; for (let i = 0; i <= w; i += 8) x.lineTo(i, yy + (3 + r) * Math.sin(i / (26 + r * 6) + t * (1.6 + r * 0.2) + r)); x.stroke(); }
+    x.lineWidth = 1;
+    // a fish leaps now and then
+    const fc = Math.floor(t / FISH_PERIOD); const fp = (t % FISH_PERIOD) / FISH_JUMP;
+    if (fp <= 1) { const f = fishAt(w, h, fc, fp); x.save(); x.translate(f.x, f.y); x.rotate(f.ang); x.scale(-f.dir, 1); x.font = '28px serif'; x.textAlign = 'center'; x.fillText('🐟', 0, 8); x.restore(); }
   } else if (id === 'city') {
     x.fillStyle = lin(x, 0, floor, [[0, '#120a2a'], [1, '#4a1670']]); x.fillRect(0, 0, w, floor);
     for (let i = 0, bx = 0; bx < w; i++) { const bw = 40 + (i * 37) % 50, bh = h * (0.25 + ((i * 53) % 30) / 100); x.fillStyle = '#1b1238'; x.fillRect(bx, floor - bh, bw - 4, bh);

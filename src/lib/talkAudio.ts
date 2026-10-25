@@ -85,7 +85,74 @@ export const snd = {
   crash() { hiss({ dur: 0.5, vol: 0.8, type: 'highpass', f: 2500 }); tone({ f: 200, to: 60, dur: 0.3, vol: 0.5, type: 'square' }); },
   creak() { tone({ f: 180, to: 260, dur: 0.35, vol: 0.12, type: 'sawtooth' }); },
   freeze() { [2093, 1760, 2349, 1976].forEach((f, i) => tone({ f, dur: 0.4, vol: 0.12, at: i * 0.08 })); },
+  // bubble shower + boat ride
+  pop() { const f = 520 + Math.random() * 420; tone({ f, to: f * 2.6, dur: 0.07, vol: 0.38 }); hiss({ dur: 0.05, vol: 0.18, type: 'highpass', f: 3500 }); },
+  squeak() { tone({ f: 900, to: 1500, dur: 0.18, vol: 0.12, type: 'square' }); tone({ f: 1500, to: 1100, dur: 0.12, vol: 0.1, type: 'square', at: 0.18 }); },
+  shower(dur = 5) {
+    const c = audioCtx(); const t = c.currentTime;
+    const s = c.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+    const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7000;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.22, t + 0.3); g.gain.setValueAtTime(0.22, t + dur - 0.4); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    s.connect(hp).connect(lp).connect(g).connect(out!); s.start(t); s.stop(t + dur + 0.05);
+    for (let i = 0; i < dur * 4; i++) tone({ f: 1200 + Math.random() * 1600, to: 2400, dur: 0.04, vol: 0.05, at: Math.random() * (dur - 0.3) });
+  },
+  splash() { hiss({ dur: 0.5, vol: 0.6, type: 'bandpass', f: 1400, to: 300 }); for (let i = 0; i < 5; i++) { const f = 700 + Math.random() * 900; tone({ f, to: f * 1.8, dur: 0.06, vol: 0.12, at: 0.05 + Math.random() * 0.3 }); } },
+  waves() { hiss({ dur: 2.2, vol: 0.14, type: 'lowpass', f: 500, to: 1400 }); },
+  gull() { tone({ f: 1700, to: 1100, dur: 0.16, vol: 0.12, type: 'sawtooth' }); tone({ f: 1800, to: 1150, dur: 0.2, vol: 0.12, type: 'sawtooth', at: 0.22 }); },
+  clap() { for (let i = 0; i < 18; i++) hiss({ dur: 0.05, vol: 0.25 + Math.random() * 0.2, type: 'bandpass', f: 1200 + Math.random() * 1200, at: Math.random() * 1.2 }); },
 };
+
+/**
+ * Sing a short, freshly generated (original) melody as the buddy: a "la la" formant voice
+ * on the voice bus (so the mouth follows it) with a soft plucked backing. Returns timing so
+ * the caller can show lyrics line by line.
+ */
+export function sing(tonic: number, female: boolean, phrases = 4) {
+  const c = audioCtx(); const t0 = c.currentTime + 0.05;
+  const beat = 0.32; const intro = beat * 4; const gap = beat * 1;
+  const scale = [0, 2, 4, 7, 9, 12, 14];
+  const RHY = [[1, 1, 1, 1, 1, 1, 2], [0.5, 0.5, 1, 0.5, 0.5, 1, 1, 1, 2], [1, 0.5, 0.5, 1, 1, 1, 1, 2], [2, 1, 1, 1, 1, 2]];
+  const rand = (n: number) => Math.floor(Math.random() * n);
+  const make = (end: number) => { const r = RHY[rand(RHY.length)]; let i = 2 + rand(3); return r.map((d, j) => { if (j === r.length - 1) i = end; else i = Math.max(0, Math.min(scale.length - 1, i + rand(5) - 2)); return { st: scale[i], d }; }); };
+  const A = make(3); const B = make(0); const A2 = A.slice(0, -1).concat({ st: scale[1], d: A[A.length - 1].d }); const C = make(0);
+  const song = [A, B, A2, C].slice(0, phrases);
+  // voice: sawtooth through two "ah" formants, with vibrato
+  const o = c.createOscillator(); o.type = 'sawtooth';
+  const body = c.createOscillator(); body.type = 'sine';
+  const lfo = c.createOscillator(); lfo.frequency.value = 5.6; const lg = c.createGain(); lg.gain.value = tonic * 0.014; lfo.connect(lg); lg.connect(o.frequency); lg.connect(body.frequency);
+  const F1 = female ? 850 : 720, F2 = female ? 1250 : 1100;
+  const b1 = c.createBiquadFilter(); b1.type = 'bandpass'; b1.Q.value = 6; b1.frequency.value = F1;
+  const b2 = c.createBiquadFilter(); b2.type = 'bandpass'; b2.Q.value = 8; b2.frequency.value = F2;
+  const g = c.createGain(); g.gain.setValueAtTime(0.0001, t0);
+  const bg = c.createGain(); bg.gain.value = 0.35;
+  o.connect(b1).connect(g); o.connect(b2).connect(g); body.connect(bg).connect(g); g.connect(voiceOut!);
+  const starts: { at: number; len: number }[] = [];
+  let tn = t0 + intro;
+  song.forEach((ph) => {
+    const pStart = tn;
+    ph.forEach(({ st, d }) => {
+      const f = tonic * 2 ** (st / 12); const dn = d * beat;
+      o.frequency.setTargetAtTime(f, tn, 0.012); body.frequency.setTargetAtTime(f, tn, 0.012);
+      b1.frequency.setValueAtTime(320, tn); b1.frequency.linearRampToValueAtTime(F1, tn + 0.06);
+      g.gain.setValueAtTime(0.0001, tn); g.gain.exponentialRampToValueAtTime(1.4, tn + 0.04); g.gain.setValueAtTime(1.4, tn + dn * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, tn + dn * 0.94);
+      tn += dn;
+    });
+    starts.push({ at: pStart - t0, len: tn - pStart });
+    tn += gap;
+  });
+  const end = tn;
+  o.frequency.setValueAtTime(tonic, t0); body.frequency.setValueAtTime(tonic, t0);
+  [o, body, lfo].forEach((n) => { n.start(t0); n.stop(end + 0.1); });
+  // backing: bass + plucked triads, I vi IV V
+  const prog = [0, 9, 5, 7]; const bass = female ? tonic / 2 : tonic; const chord = female ? tonic : tonic * 2;
+  for (let bt = 0, bar = 0; t0 + bt * beat < end - 0.05; bt += 4, bar++) {
+    const root = prog[bar % 4]; const minor = root === 9;
+    const tri = [0, minor ? 3 : 4, 7].map((x) => chord * 2 ** ((root + x) / 12));
+    [0, 2].forEach((off) => { const at = t0 - c.currentTime + (bt + off) * beat; tri.forEach((f) => tone({ f, dur: beat * 1.6, vol: 0.05, type: 'triangle', at })); tone({ f: bass * 2 ** (root / 12), dur: beat * 1.8, vol: 0.12, at }); });
+  }
+  return { dur: end - t0 + 0.2, phrases: starts };
+}
 
 /** Play a recorded phrase back as the buddy (pitched up). Resolves when it ends. */
 export function playVoice(samples: Float32Array, rate: number, sampleRate: number) {
