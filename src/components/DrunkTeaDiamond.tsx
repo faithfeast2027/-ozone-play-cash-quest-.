@@ -205,7 +205,7 @@ export default function DrunkTeaDiamond({ onClose }: Props) {
               <Coffee size={20} />
             </div>
             <p className="eyebrow">PARTY MODE / ALL AGES</p>
-            <h2>Juice Box Diamond</h2>
+            <h2>Odizzyyy Boosy Juicy</h2>
             <p className="store-subtitle">A family party card game. Grab a cup of juice, then draw diamond, juice, flame, and skull cards to hand out sips, set silly rules, and play mini-games with your group.</p>
           </div>
           <div className="drunk-disclaimer">
@@ -233,7 +233,7 @@ export default function DrunkTeaDiamond({ onClose }: Props) {
         <div className="game-header">
           <div>
             <p className="eyebrow">PARTY DECK / ROUND {round + 1}</p>
-            <h2>Juice Box Diamond</h2>
+            <h2>Odizzyyy Boosy Juicy</h2>
           </div>
           <span className="timer island-tide"><Diamond size={13} /> {cardsLeft} cards left</span>
         </div>

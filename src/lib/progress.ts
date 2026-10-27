@@ -11,7 +11,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   floppy: 'Floppy Angry Bird',
   nyc: 'NYC Star Crush',
   mancala: 'Mancala Island',
-  drunk: 'Juice Box Diamond',
+  drunk: 'Odizzyyy Boosy Juicy',
   livemap: 'Live Map',
 };
 
