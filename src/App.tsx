@@ -1,3 +1,4 @@
+import { ForgotPassword, NewPassword } from './components/PasswordReset';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import AdminLand from '@/components/AdminLand';
 import { getPositionWithFallback, locationHelp, type GeoErrCode } from './lib/geoHelp';
@@ -143,7 +144,8 @@ function fmtReset(ms: number) { const h = Math.floor(ms / 3600000); const m = Ma
 function App() {
   const [session, setSession] = useState<Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session']>(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'signup' | 'forgot'>('login');
+  const [recovering, setRecovering] = useState(() => typeof window !== 'undefined' && /type=recovery/.test(window.location.hash));
   const [showAuth, setShowAuth] = useState(false);
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
@@ -410,6 +412,7 @@ function App() {
       setAuthLoading(false);
     });
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (_event === 'PASSWORD_RECOVERY') setRecovering(true);
       setSession(nextSession);
       setAuthLoading(false);
     });
@@ -578,7 +581,8 @@ function App() {
 
   if (!session && !showAuth) return <Landing onStart={() => { setAuthMode('signup'); setAuthError(''); setShowAuth(true); }} onSignIn={() => { setAuthMode('login'); setAuthError(''); setShowAuth(true); }} />;
 
-  if (!session) return <main className={`auth-shell theme-${theme}`}><div className="auth-card"><img className="auth-mascot" src="/assets/Gemini_Generated_Image__(1).jpg" alt="Ozone Play field mascot" /><p className="eyebrow">OZONE PLAY / FIELD ACCESS</p><h1>{authMode === 'login' ? 'Welcome back, operator.' : 'Claim your field name.'}</h1><p className="auth-copy">Sign in to save your sparks, unlock live location, and keep every run tied to your account.</p><form onSubmit={handleAuth}>{authMode === 'signup' && <label>Field name (username)<input type="text" value={authUsername} onChange={(event) => setAuthUsername(event.target.value)} required minLength={3} maxLength={20} pattern="[A-Za-z0-9_.\-]+" title="3-20 letters, numbers, dots, dashes, or underscores" autoComplete="username" /></label>}<label>Email<input type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} required autoComplete="email" /></label><label>Password<input type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} required minLength={6} autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} /></label>{authError && <p className="auth-error">{authError}</p>}<button className="primary-button full" type="submit" disabled={authSubmitting}>{authSubmitting ? <Loader2 className="spin" size={16} /> : authMode === 'login' ? 'Enter Ozone Play' : 'Create account'}</button></form><button className="auth-switch" onClick={() => { setAuthMode(authMode === 'login' ? 'signup' : 'login'); setAuthError(''); }}>{authMode === 'login' ? 'New here? Create an account' : 'Already have an account? Sign in'}</button><button className="auth-switch" style={{ color: '#84939a', marginTop: 10 }} onClick={() => { setShowAuth(false); setAuthError(''); }}>← Back to Ozone Play overview</button></div></main>;
+  if (session && recovering) return <NewPassword theme={theme} onDone={() => { setRecovering(false); window.history.replaceState(null, '', '/'); }} />;
+  if (!session) return <main className={`auth-shell theme-${theme}`}><div className="auth-card"><img className="auth-mascot" src="/assets/Gemini_Generated_Image__(1).jpg" alt="Ozone Play field mascot" /><p className="eyebrow">OZONE PLAY / FIELD ACCESS</p>{authMode === 'forgot' ? <ForgotPassword initialEmail={authEmail} onBack={() => { setAuthMode('login'); setAuthError(''); }} /> : <><h1>{authMode === 'login' ? 'Welcome back, operator.' : 'Claim your field name.'}</h1><p className="auth-copy">Sign in to save your sparks, unlock live location, and keep every run tied to your account.</p><form onSubmit={handleAuth}>{authMode === 'signup' && <label>Field name (username)<input type="text" value={authUsername} onChange={(event) => setAuthUsername(event.target.value)} required minLength={3} maxLength={20} pattern="[A-Za-z0-9_.\-]+" title="3-20 letters, numbers, dots, dashes, or underscores" autoComplete="username" /></label>}<label>Email<input type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} required autoComplete="email" /></label><label>Password<input type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} required minLength={6} autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} /></label>{authError && <p className="auth-error">{authError}</p>}<button className="primary-button full" type="submit" disabled={authSubmitting}>{authSubmitting ? <Loader2 className="spin" size={16} /> : authMode === 'login' ? 'Enter Ozone Play' : 'Create account'}</button></form><button className="auth-switch" onClick={() => { setAuthMode(authMode === 'login' ? 'signup' : 'login'); setAuthError(''); }}>{authMode === 'login' ? 'New here? Create an account' : 'Already have an account? Sign in'}</button>{authMode === 'login' && <button className="auth-switch" style={{ marginTop: 8 }} onClick={() => { setAuthMode('forgot'); setAuthError(''); }}>Forgot password?</button>}</>}<button className="auth-switch" style={{ color: '#84939a', marginTop: 10 }} onClick={() => { setShowAuth(false); setAuthError(''); }}>← Back to Ozone Play overview</button></div></main>;
 
   return (
     <main className={`app-shell theme-${theme}`}>
