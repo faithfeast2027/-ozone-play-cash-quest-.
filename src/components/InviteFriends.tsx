@@ -2,16 +2,16 @@ import { useEffect, useState } from 'react';
 import { Check, Copy, Gift, Share2, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
-const SITE = 'https://ozone-cash-quest.netlify.app';
+import { inviteLink as link0, inviteCode, track } from '@/lib/growth';
 
-export function inviteLink(userId: string) {
-  return `${SITE}/?ref=${userId}`;
-}
+export function inviteLink(userId: string) { return link0(userId); }
 
 export default function InviteFriends({ userId, onClose }: { userId: string; onClose: () => void }) {
   const link = inviteLink(userId);
   const [copied, setCopied] = useState(false);
   const [count, setCount] = useState<number | null>(null);
+  const [leaders, setLeaders] = useState<{ name: string; count: number }[] | null>(null);
+  useEffect(() => { fetch('/api/top-inviters').then((r) => r.json()).then((d) => setLeaders(d.leaders ?? [])).catch(() => setLeaders([])); }, []);
 
   useEffect(() => {
     supabase.rpc('my_referral_count').then(({ data }) => { if (typeof data === 'number') setCount(data); });
@@ -24,10 +24,11 @@ export default function InviteFriends({ userId, onClose }: { userId: string; onC
     catch {
       const t = document.createElement('textarea'); t.value = link; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove();
     }
-    setCopied(true); window.setTimeout(() => setCopied(false), 1800);
+    setCopied(true); window.setTimeout(() => setCopied(false), 1800); track('invite_copy');
   };
 
   const share = async () => {
+    track('invite_share');
     if (navigator.share) {
       try { await navigator.share({ title: 'Ozone Play: Cash Quest', text: message, url: link }); return; } catch { return; }
     }
@@ -50,6 +51,14 @@ export default function InviteFriends({ userId, onClose }: { userId: string; onC
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           <button className="primary-button" onClick={share} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}><Share2 size={15} /> Share link</button>
           <a href={sms} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '10px 12px', borderRadius: 12, border: '1px solid #34444a', color: 'inherit', textDecoration: 'none', fontSize: 13 }}>Text it</a>
+        </div>
+        <p style={{ textAlign: 'center', margin: '12px 0 0', fontSize: 12, color: '#b9c6bf' }}>Your invite code: <b style={{ color: '#ffd23f', letterSpacing: '.08em' }}>{inviteCode(userId)}</b></p>
+        <div style={{ marginTop: 14, padding: 12, borderRadius: 14, border: '1px solid #34444a', background: '#0d1519' }}>
+          <p className="eyebrow" style={{ margin: 0 }}>🏆 TOP INVITERS THIS WEEK</p>
+          <small style={{ color: '#84939a', fontSize: 11 }}>#1 each week wins the Rainbow Aura for their buddy.</small>
+          {leaders === null ? <p style={{ fontSize: 12, color: '#84939a' }}>Loading…</p> : leaders.length === 0 ? <p style={{ fontSize: 12, color: '#84939a', margin: '8px 0 0' }}>No invites yet this week. Be the first!</p> : (
+            <ol style={{ margin: '8px 0 0', paddingLeft: 20, fontSize: 13, display: 'grid', gap: 4 }}>{leaders.map((l, i) => <li key={i}><b>{l.name}</b> · {l.count} friend{l.count === 1 ? '' : 's'}</li>)}</ol>
+          )}
         </div>
         <p style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#84939a', fontSize: 11, marginTop: 14 }}><Gift size={13} /> {count === null ? 'Invite bonuses are play sparks.' : `${count} friend${count === 1 ? '' : 's'} joined with your link. Invite bonuses are play sparks.`}</p>
       </div>

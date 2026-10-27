@@ -11,6 +11,7 @@ import { audioCtx, snd, babble, playVoice, Listener, recordStream, recordInput, 
 import { speakAs, stopSpeaking, BUDDY_GENDER } from '@/lib/voices';
 import { wornBy, itemById, wornIcon } from '@/lib/buddyShop';
 import { haptic } from '@/lib/sfx';
+import { weeklyChallenge, HASHTAGS, inviteLink, inviteCode, myUserId, track } from '@/lib/growth';
 import { loadCustom, saveCustom, photoToSticker, type Custom } from '@/lib/customBuddy';
 
 type AtmoId = 'den' | 'park' | 'beach' | 'space' | 'city' | 'boat' | 'lab';
@@ -101,6 +102,7 @@ export default function TalkingBuddy({ onClose }: { onClose: () => void }) {
         <button onClick={onClose} aria-label="Close"><X size={18} /></button>
       </div>
       {phase === 'pick' ? (<>
+        <div className="tb-challenge"><b>🏆 This week: {weeklyChallenge().title}</b><small>{weeklyChallenge().prompt} Post it with #{weeklyChallenge().tag}</small></div>
         <h2>Select character</h2>
         <div className="tb-grid">{AR_BUDDIES.map((x) => (
           <button key={x.id} className={`tb-card ${x.id === buddy ? 'on' : ''}`} onClick={() => { setBuddy(x.id); setPhase('atmo'); }}>
@@ -161,6 +163,7 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
   const male = BUDDY_GENDER[buddyId] !== 'f';
 
   const S = useRef({
+    endCard: 0, code: '',
     awake: false, paper: 0, paperTarget: 0, pokes: 0, need: 3 + Math.floor(Math.random() * 3), paperShake: 0,
     last: performance.now(), fx: null as null | { k: FxKind; t0: number; dur: number },
     talk: 'idle' as 'idle' | 'listening' | 'speaking', tts: false, phone: false,
@@ -237,6 +240,7 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
   const imgRef = useRef<HTMLImageElement | null>(null);
   const gradRef = useRef<HTMLImageElement | null>(null);
   useEffect(() => { const i = new Image(); i.src = imgSrc; imgRef.current = i; gradRef.current = i; }, [imgSrc]);
+  useEffect(() => { void myUserId().then((id) => { S.code = inviteCode(id); }); }, []);
   const geo = (w: number, h: number) => {
     const im = imgRef.current; const a = im && im.naturalWidth ? im.naturalWidth / im.naturalHeight : 0.75;
     const lab = atmoRef.current === 'lab'; const boat = atmoRef.current === 'boat';
@@ -463,8 +467,19 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
     } catch { recorder.current = null; setRec(null); caption('Could not start recording. Tap Record again.', 2000); }
     finally { recStarting.current = false; }
   };
+  const ending = useRef<number | null>(null);
+  // Tap Stop: show a 2-second "make your own" end card in the video, then stop.
   const stopRec = () => {
-    const mr = recorder.current; recorder.current = null; setRec(null); haptic(15);
+    if (ending.current !== null) return;
+    if (recorder.current && recorder.current.state === 'recording') {
+      S.endCard = now(); setRec(null); haptic(15); snd.magic();
+      ending.current = window.setTimeout(() => { ending.current = null; S.endCard = 0; finishRec(); }, 2200);
+      return;
+    }
+    finishRec();
+  };
+  const finishRec = () => {
+    const mr = recorder.current; recorder.current = null; setRec(null);
     if (mr && mr.state !== 'inactive') { try { mr.requestData(); } catch { /* ignore */ } try { mr.stop(); } catch { /* ignore */ } }
   };
   useEffect(() => {
@@ -474,7 +489,9 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
   }, [rec]);
   const share = async () => {
     if (!video) return;
-    const data = { files: [video.file], title: `My Talking ${name}`, text: `Check out my call with ${name} on Ozone Play! ozonecashquest.io` };
+    const me = await myUserId();
+    const data = { files: [video.file], title: `My Talking ${name}`, text: `Look what my talking buddy ${name} did 😂 Make your own 👉 ${inviteLink(me)} ${HASHTAGS()}` };
+    track('video_share', { buddy: buddyId });
     try { if (navigator.canShare?.(data)) { await navigator.share(data); return; } } catch { return; }
     const a = document.createElement('a'); a.href = video.url; a.download = video.file.name; a.click();
   };
@@ -647,6 +664,17 @@ function Stage({ buddyId, img: imgSrc, name, atmo, setAtmo, onBack, onClose }: {
       // hint
       const hint = !S.awake ? 'Poke the newspaper 👆' : S.phone ? 'On the phone 📞 talk to me!' : S.shower ? 'Tap the bubbles to pop them! 🫧' : S.sing ? '🎵 Singing for you! 🎵' : atmoRef.current === 'boat' ? 'Tap the water to splash! 🌊' : atmoRef.current === 'lab' ? (S.picked >= 0 ? 'Now pick a second tube 🧪' : 'Tap two test tubes to mix 🧪') : 'Talk, poke, swipe, or tickle me!';
       x.font = "600 13px ui-rounded, system-ui, sans-serif"; x.textAlign = 'center'; x.fillStyle = 'rgba(0,0,0,.35)'; const tw = x.measureText(hint).width + 22; roundRect(x, w / 2 - tw / 2, h * 0.12 - 15, tw, 26, 13); x.fill(); x.fillStyle = '#fff'; x.fillText(hint, w / 2, h * 0.12 + 3);
+      if (S.endCard && recorder.current) {
+        const k = Math.min(1, (t - S.endCard) / 350);
+        x.fillStyle = `rgba(20,10,50,${0.82 * k})`; x.fillRect(0, 0, w, h);
+        x.globalAlpha = k; x.textAlign = 'center'; x.fillStyle = '#fff';
+        const im2 = imgRef.current; if (im2 && im2.naturalWidth) { const ih = h * 0.26, iw = ih * im2.naturalWidth / im2.naturalHeight; x.drawImage(im2, w / 2 - iw / 2, h * 0.18 + 6 * Math.sin(t / 160), iw, ih); }
+        x.font = "800 24px ui-rounded, system-ui, sans-serif"; x.fillText('Make your own talking buddy!', w / 2, h * 0.54);
+        x.font = "800 30px ui-rounded, system-ui, sans-serif"; x.fillStyle = '#ffd23f'; x.fillText('ozonecashquest.io', w / 2, h * 0.62);
+        if (S.code) { x.font = "700 18px ui-rounded, system-ui, sans-serif"; x.fillStyle = '#fff'; x.fillText(`Invite code: ${S.code}`, w / 2, h * 0.69); }
+        x.font = "600 14px ui-rounded, system-ui, sans-serif"; x.fillStyle = 'rgba(255,255,255,.8)'; x.fillText(`#TalkingOzone #${weeklyChallenge().tag}`, w / 2, h * 0.76);
+        x.globalAlpha = 1;
+      }
       if (recorder.current) { x.font = "700 12px ui-rounded, system-ui, sans-serif"; x.textAlign = 'right'; x.fillStyle = 'rgba(255,255,255,.85)'; x.fillText('ozonecashquest.io', w - 12, h - 12); }
       if (S.flash > 0) { x.fillStyle = `rgba(255,255,255,${S.flash})`; x.fillRect(0, 0, w, h); S.flash = Math.max(0, S.flash - dt * 2.5); }
       raf = requestAnimationFrame(loop);

@@ -23,7 +23,7 @@ type Player = { id: number; name: string; sips: number; cards: number };
 
 const SUITS: { suit: Suit; icon: typeof Diamond; color: string; label: string }[] = [
   { suit: 'diamond', icon: Diamond, color: '#8bd1d4', label: 'Diamond' },
-  { suit: 'tea', icon: Coffee, color: '#e8d083', label: 'Tea' },
+  { suit: 'tea', icon: Coffee, color: '#e8d083', label: 'Juice' },
   { suit: 'flame', icon: Flame, color: '#e58a69', label: 'Flame' },
   { suit: 'skull', icon: Skull, color: '#c98ad4', label: 'Skull' },
 ];
@@ -32,38 +32,38 @@ const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A']
 
 const CARD_DEFS: Record<CardKind, { title: string; prompt: string }[]> = {
   drink: [
-    { title: 'Sip Sunset', prompt: 'Take 1 sip for every diamond card on the table.' },
-    { title: 'Tide Rise', prompt: 'Take sips equal to the last card number drawn.' },
-    { title: 'Brew Over', prompt: 'Finish half your drink. No complaints.' },
-    { title: 'Deep End', prompt: 'Drink for 3 seconds straight.' },
+    { title: 'Sip Sunset', prompt: 'Take 1 juice sip for every diamond card on the table.' },
+    { title: 'Tide Rise', prompt: 'Take juice sips equal to the last card number drawn (max 5).' },
+    { title: 'Juice Squeeze', prompt: 'Do your best orange impression, then take 2 juice sips.' },
+    { title: 'Straw Race', prompt: 'Race the player on your left: first to take 3 sips through a straw wins a point.' },
   ],
   give: [
-    { title: 'Pass the Pot', prompt: 'Give 2 sips to any player. Split or stack.' },
-    { title: 'Diamond Tax', prompt: 'Pick someone to drink twice. They pick next.' },
-    { title: 'Tea Time', prompt: 'Everyone with a full drink takes 1 sip.' },
-    { title: 'Hot Pour', prompt: 'Give 4 sips across the table however you like.' },
+    { title: 'Pass the Pitcher', prompt: 'Give 2 juice sips to any player. Split or stack.' },
+    { title: 'Diamond Tax', prompt: 'Pick someone to take 2 juice sips. They pick next.' },
+    { title: 'Juice Time', prompt: 'Everyone with a full cup takes 1 sip.' },
+    { title: 'Fruit Punch', prompt: 'Give 4 sips across the table however you like.' },
   ],
   rule: [
     { title: 'New Law', prompt: 'Make a rule. Break it = 1 sip. Lasts until next rule card.' },
     { title: 'No Names', prompt: 'No first names until the next diamond appears. Sip if you slip.' },
-    { title: 'Left Hand Only', prompt: 'Drink only with your left hand until the next rule card.' },
-    { title: 'Word Ban', prompt: 'Ban a common word. Anyone who says it drinks.' },
+    { title: 'Left Hand Only', prompt: 'Hold your cup with your left hand only until the next rule card. Slip = 1 sip.' },
+    { title: 'Word Ban', prompt: 'Ban a common word. Anyone who says it takes a juice sip.' },
   ],
   game: [
-    { title: 'Quick Draw', prompt: 'Last person to touch their drink drinks. 3-2-1.' },
+    { title: 'Quick Draw', prompt: 'Last person to touch their cup takes a sip. 3-2-1.' },
     { title: 'Stare Down', prompt: 'Stare at the player to your right. First to blink sips.' },
-    { title: 'Rhyme Time', prompt: 'Go around rhyming a word. First to repeat or stall drinks.' },
+    { title: 'Rhyme Time', prompt: 'Go around rhyming a word. First to repeat or stall takes a sip.' },
     { title: 'Categories', prompt: 'Name a category. Go around. Repeat or stall = sip.' },
   ],
   social: [
-    { title: 'Island Toast', prompt: 'Everyone raises a glass and drinks together. Cheers!' },
-    { title: 'Social Sip', prompt: 'Everyone takes 1 sip on the count of three.' },
-    { title: 'Waterfall', prompt: 'Waterfall! Start drinking. Stop when the player before you stops.' },
+    { title: 'Juice Toast', prompt: 'Everyone raises their cup and sips together. Cheers!' },
+    { title: 'Group Sip', prompt: 'Everyone takes 1 juice sip on the count of three.' },
+    { title: 'Waterfall', prompt: 'Juicefall! Everyone sips. Stop when the player before you stops (5 seconds max).' },
   ],
   wild: [
-    { title: 'Wildcard Royal', prompt: 'Make any player finish their drink. Use once.' },
+    { title: 'Wildcard Royal', prompt: 'Make any player do a silly dance or take 3 sips. Use once.' },
     { title: 'Diamond Reverse', prompt: 'Reverse play direction and give 2 sips.' },
-    { title: 'Tea Break', prompt: 'Skip your next turn and force someone to take 2 sips.' },
+    { title: 'Juice Break', prompt: 'Skip your next turn and pick someone to take 2 sips.' },
   ],
 };
 
@@ -107,7 +107,7 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 const KIND_META: Record<CardKind, { label: string; icon: typeof Wine; color: string }> = {
-  drink: { label: 'Drink', icon: Wine, color: '#e58a69' },
+  drink: { label: 'Sip', icon: Coffee, color: '#e58a69' },
   give: { label: 'Give', icon: ArrowRight, color: '#8bd1d4' },
   rule: { label: 'Rule', icon: Star, color: '#e8d083' },
   game: { label: 'Mini Game', icon: Flame, color: '#b9f17b' },
@@ -204,20 +204,20 @@ export default function DrunkTeaDiamond({ onClose }: Props) {
               <Diamond size={26} />
               <Coffee size={20} />
             </div>
-            <p className="eyebrow">PARTY MODE / 21+</p>
-            <h2>Drunk Tea Diamond</h2>
-            <p className="store-subtitle">A social drinking card game. Draw diamond, tea, flame, and skull cards to hand out sips, set rules, and play mini-games with your group.</p>
+            <p className="eyebrow">PARTY MODE / ALL AGES</p>
+            <h2>Juice Box Diamond</h2>
+            <p className="store-subtitle">A family party card game. Grab a cup of juice, then draw diamond, juice, flame, and skull cards to hand out sips, set silly rules, and play mini-games with your group.</p>
           </div>
           <div className="drunk-disclaimer">
             <Skull size={18} />
             <div>
-              <strong>Play responsibly</strong>
-              <p>This game is for adults 21+ who choose to drink. Drink water between rounds, never drive after drinking, and skip sips or substitute water anytime — no judgment. Know your limits and look out for each other.</p>
+              <strong>Juice only</strong>
+              <p>Play with juice, water, or milk. Small sips only, and skip anytime. No sip? Score a point instead. Have fun and be kind to each other.</p>
             </div>
           </div>
           <div className="drunk-start-actions">
             <button className="primary-button full" onClick={() => setAgreed(true)}>
-              I understand — let&apos;s play <ArrowRight size={15} />
+              Grab your juice, let&apos;s play <ArrowRight size={15} />
             </button>
             <button className="boost-button" onClick={onClose}>Not now</button>
           </div>
@@ -233,7 +233,7 @@ export default function DrunkTeaDiamond({ onClose }: Props) {
         <div className="game-header">
           <div>
             <p className="eyebrow">PARTY DECK / ROUND {round + 1}</p>
-            <h2>Drunk Tea Diamond</h2>
+            <h2>Juice Box Diamond</h2>
           </div>
           <span className="timer island-tide"><Diamond size={13} /> {cardsLeft} cards left</span>
         </div>
@@ -354,7 +354,7 @@ export default function DrunkTeaDiamond({ onClose }: Props) {
           </div>
         </div>
 
-        <small className="game-footnote">Drink responsibly · substitute water anytime · 21+ only · this game tracks sips for fun, not as a drinking target</small>
+        <small className="game-footnote">Juice, water, or milk only · small sips · skip anytime · sips are tracked just for fun</small>
       </div>
     </div>
   );
