@@ -71,6 +71,7 @@ import NYCStarCrush from '@/components/NYCStarCrush';
 import TempleMarioRun from '@/components/TempleMarioRun';
 import FloppyAngryBird from '@/components/FloppyAngryBird';
 import TalkingBuddy from '@/components/TalkingBuddy';
+import { loadCustom, saveCustom, photoToSticker, CUSTOM_EVENT } from '@/lib/customBuddy';
 import Landing from '@/components/Landing';
 import InviteFriends from './components/InviteFriends';
 import FindFriends from '@/components/FindFriends';
@@ -99,6 +100,8 @@ const CHARACTERS: Character[] = [
   { id: 'nova', name: 'Nova', image: '/assets/char_nova.jpg', cost: 2200, perk: '+35% run speed', speed: 1.35 },
 ];
 
+// The player's own photo as a runner. Free with balanced speed (no paid perk), stored on this device only.
+const photoCharacter = (): Character | null => { const c = loadCustom(); return c ? { id: 'photo', name: c.name || 'My Buddy', image: c.img, cost: 0, perk: 'Your photo · balanced', speed: 1 } : null; };
 const OWNED_KEY = 'ozone_owned_characters';
 const REF_KEY = 'ozone_ref';
 (() => { try { const r = new URLSearchParams(window.location.search).get('ref'); if (r && /^[0-9a-f-]{36}$/i.test(r)) localStorage.setItem(REF_KEY, r); } catch { /* ignore */ } })();
@@ -163,6 +166,17 @@ function App() {
     return stored ? JSON.parse(stored) : ['mascot'];
   });
   const [activeCharacter, setActiveCharacter] = useState<Character>(CHARACTERS[0]);
+  const [photoChar, setPhotoChar] = useState<Character | null>(photoCharacter);
+  const photoInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const on = () => { const pc = photoCharacter(); setPhotoChar(pc); setActiveCharacter((a) => (a.id === 'photo' ? (pc ?? CHARACTERS[0]) : a)); };
+    window.addEventListener(CUSTOM_EVENT, on); return () => window.removeEventListener(CUSTOM_EVENT, on);
+  }, []);
+  const pickRunnerPhoto = async (f?: File) => {
+    if (!f) return;
+    try { const img = await photoToSticker(f); const old = loadCustom(); saveCustom({ img, name: old?.name || 'My Buddy', gender: old?.gender || 'm' }); const pc = photoCharacter(); setPhotoChar(pc); if (pc) setActiveCharacter(pc); }
+    catch { setCharacterError("Couldn't use that picture. Try another one."); }
+  };
   const [characterError, setCharacterError] = useState<string | null>(null);
   const [showMenu, setShowMenu] = useState(false);
   const [theme, setThemeState] = useState<Theme>(loadTheme);
@@ -631,6 +645,19 @@ function App() {
                 {activeCharacter.id === c.id && <span className="active-badge"><Check size={11} /> Active</span>}
               </button>
             ))}
+            {photoChar ? (
+              <button className={`character-card ${activeCharacter.id === 'photo' ? 'active' : ''}`} onClick={() => setActiveCharacter(photoChar)}>
+                <img src={photoChar.image} alt={photoChar.name} style={{ objectFit: 'contain' }} />
+                <div><strong>{photoChar.name}</strong><small>{photoChar.perk}</small></div>
+                {activeCharacter.id === 'photo' ? <span className="active-badge"><Check size={11} /> Active</span> : <span className="lock-badge" role="button" onClick={(e) => { e.stopPropagation(); photoInput.current?.click(); }}>📷 New</span>}
+              </button>
+            ) : (
+              <button className="character-card" style={{ borderStyle: 'dashed' }} onClick={() => photoInput.current?.click()}>
+                <span style={{ fontSize: 34, display: 'grid', placeItems: 'center', minHeight: 64 }}>📷</span>
+                <div><strong>Your photo</strong><small>Pick from camera roll</small></div>
+              </button>
+            )}
+            <input ref={photoInput} type="file" accept="image/*" hidden onChange={(e) => { void pickRunnerPhoto(e.target.files?.[0]); e.target.value = ''; }} />
           </div>
 
           <div className="section-heading compact"><div><p className="eyebrow">LIVE ACTIVITY</p><h2>Nearby operators</h2></div><span className="online-label"><i /> 1,284 online</span></div>
