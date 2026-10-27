@@ -239,3 +239,18 @@
 /* Talking Buddies: 5-button docks stay inside short phones (iPhone SE / mini) */
 @media (max-height: 680px) { .tb-side { gap: 6px; } .tb-side button { width: 48px; height: 48px; font-size: 20px; border-radius: 15px; } .tb-side button small { font-size: 9px; } }
 @media (max-height: 560px) { .tb-side { gap: 5px; } .tb-side button { width: 42px; height: 42px; font-size: 18px; border-radius: 13px; } .tb-side button small { font-size: 8px; } }
+
+/* Talking Buddies: custom photo buddy */
+.tb-custom { position: relative; }
+.tb-custom img { object-fit: contain; }
+.tb-custom-new { border: 2px dashed rgba(255,255,255,.45) !important; }
+.tb-custom-edit { position: absolute; top: 6px; right: 6px; font-size: 14px; background: rgba(0,0,0,.45); border-radius: 999px; padding: 3px 6px; }
+.tb-custom-err { color: #ffb4b4; text-align: center; margin: 8px 0 0; font-size: 13px; }
+.tb-custom-panel { margin: 14px auto 0; max-width: 360px; padding: 14px; border-radius: 18px; background: rgba(0,0,0,.45); display: grid; gap: 10px; justify-items: center; }
+.tb-custom-panel > img { width: 120px; height: 120px; object-fit: contain; }
+.tb-custom-panel label { display: grid; gap: 4px; width: 100%; font-size: 13px; font-weight: 700; }
+.tb-custom-panel input { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.1); color: #fff; font-size: 16px; }
+.tb-custom-voice, .tb-custom-row { display: flex; gap: 8px; width: 100%; }
+.tb-custom-voice button, .tb-custom-row button { flex: 1; padding: 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.08); color: #fff; font-weight: 700; }
+.tb-custom-voice button.on { background: #ffd23f; color: #1b1238; border-color: #ffd23f; }
+.tb-custom-panel .primary-button { width: 100%; }

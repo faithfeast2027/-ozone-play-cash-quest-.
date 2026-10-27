@@ -71,12 +71,55 @@ const REACT_LINE: Record<Reaction, string> = {
   grow: 'Whoa, I feel huge!', float: "I'm floating!", freeze: 'So c c cold!', fire: 'Hot hot hot!', spin: 'Whoa, so dizzy!', bubbles: 'Hic! Hic! Bubbles!',
 };
 
+// ---------- custom photo buddy (5th character) ----------
+// The photo stays on this device only (localStorage), never uploaded or cloud-synced.
+const CUSTOM_KEY = 'ozone_talk_custom_v1';
+type Custom = { img: string; name: string; gender: 'm' | 'f' };
+const loadCustom = (): Custom | null => { try { const c = JSON.parse(localStorage.getItem(CUSTOM_KEY) || 'null'); if (c?.img) return c; } catch { /* ignore */ } return null; };
+const saveCustom = (c: Custom | null) => { try { if (c) localStorage.setItem(CUSTOM_KEY, JSON.stringify(c)); else localStorage.removeItem(CUSTOM_KEY); } catch { /* storage full */ } };
+function photoToSticker(file: File): Promise<string> {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file); const im = new Image();
+    im.onload = () => {
+      try {
+        const max = 640, sc = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+        const w = Math.round(im.naturalWidth * sc), h = Math.round(im.naturalHeight * sc);
+        const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d')!;
+        x.drawImage(im, 0, 0, w, h);
+        // Already a cut-out (transparent corners)? Keep it. Otherwise make an oval sticker with a white rim.
+        const corner = x.getImageData(0, 0, 1, 1).data[3] + x.getImageData(w - 1, h - 1, 1, 1).data[3];
+        if (corner > 400) {
+          const o = document.createElement('canvas'); o.width = w; o.height = h; const y = o.getContext('2d')!;
+          const rim = Math.max(6, Math.round(Math.min(w, h) * 0.03));
+          y.beginPath(); y.ellipse(w / 2, h / 2, w / 2 - 1, h / 2 - 1, 0, 0, Math.PI * 2); y.fillStyle = '#fff'; y.fill();
+          y.save(); y.beginPath(); y.ellipse(w / 2, h / 2, w / 2 - rim, h / 2 - rim, 0, 0, Math.PI * 2); y.clip(); y.drawImage(c, 0, 0); y.restore();
+          res(o.toDataURL('image/png'));
+        } else res(c.toDataURL('image/png'));
+      } catch (e) { rej(e); } finally { URL.revokeObjectURL(url); }
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('bad image')); };
+    im.src = url;
+  });
+}
+
 export default function TalkingBuddy({ onClose }: { onClose: () => void }) {
   const saved = loadPick();
+  const [custom, setCustom] = useState<Custom | null>(loadCustom);
+  const [editing, setEditing] = useState(false);
+  const [err, setErr] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+  if (custom) BUDDY_GENDER.custom = custom.gender;
+  const onPhoto = async (f?: File) => {
+    if (!f) return; setErr('');
+    try { const img = await photoToSticker(f); const c = { img, name: custom?.name || 'My Buddy', gender: custom?.gender || 'm' } as Custom; setCustom(c); saveCustom(c); setEditing(true); }
+    catch { setErr("Couldn't use that picture. Try another one."); }
+  };
+  const updCustom = (p: Partial<Custom>) => { if (!custom) return; const c = { ...custom, ...p }; setCustom(c); saveCustom(c); };
   const [phase, setPhase] = useState<'pick' | 'atmo' | 'play'>('pick');
   const [buddy, setBuddy] = useState(saved.buddy);
   const [atmo, setAtmo] = useState<AtmoId>(saved.atmo);
-  const b = AR_BUDDIES.find((x) => x.id === buddy) ?? AR_BUDDIES[0];
+  const roster = custom ? [...AR_BUDDIES, { id: 'custom', name: custom.name || 'My Buddy', img: custom.img }] : AR_BUDDIES;
+  const b = roster.find((x) => x.id === buddy) ?? AR_BUDDIES[0];
   useEffect(() => { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ buddy, atmo })); } catch { /* ignore */ } }, [buddy, atmo]);
 
   if (phase === 'play') return <Stage buddyId={b.id} img={b.img} name={b.name} atmo={atmo} setAtmo={setAtmo} onBack={() => setPhase('pick')} onClose={onClose} />;
@@ -92,7 +135,35 @@ export default function TalkingBuddy({ onClose }: { onClose: () => void }) {
         <div className="tb-grid">{AR_BUDDIES.map((x) => (
           <button key={x.id} className={`tb-card ${x.id === buddy ? 'on' : ''}`} onClick={() => { setBuddy(x.id); setPhase('atmo'); }}>
             <img src={x.img} alt="" /><b>{x.name}</b><small>{BUDDY_GENDER[x.id] === 'f' ? 'Her voice' : 'His voice'}</small>
-          </button>))}</div>
+          </button>))}
+          {custom ? (
+            <button className={`tb-card tb-custom ${buddy === 'custom' ? 'on' : ''}`} onClick={() => { setBuddy('custom'); setPhase('atmo'); }}>
+              <img src={custom.img} alt="" /><b>{custom.name || 'My Buddy'}</b><small>{custom.gender === 'f' ? 'Her voice' : 'His voice'}</small>
+              <span className="tb-custom-edit" role="button" onClick={(e) => { e.stopPropagation(); setEditing(true); }}>✏️</span>
+            </button>
+          ) : (
+            <button className="tb-card tb-custom tb-custom-new" onClick={() => fileRef.current?.click()}>
+              <span className="tb-atmo-ic">📷</span><b>Your photo</b><small>Pick from camera roll</small>
+            </button>
+          )}
+        </div>
+        <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { void onPhoto(e.target.files?.[0]); e.target.value = ''; }} />
+        {err && <p className="tb-custom-err">{err}</p>}
+        {editing && custom && (
+          <div className="tb-custom-panel">
+            <img src={custom.img} alt="" />
+            <label>Name<input value={custom.name} maxLength={14} onChange={(e) => updCustom({ name: e.target.value })} placeholder="My Buddy" /></label>
+            <div className="tb-custom-voice">
+              <button className={custom.gender === 'm' ? 'on' : ''} onClick={() => updCustom({ gender: 'm' })}>His voice</button>
+              <button className={custom.gender === 'f' ? 'on' : ''} onClick={() => updCustom({ gender: 'f' })}>Her voice</button>
+            </div>
+            <div className="tb-custom-row">
+              <button onClick={() => fileRef.current?.click()}>📷 New photo</button>
+              <button onClick={() => { saveCustom(null); setCustom(null); setEditing(false); if (buddy === 'custom') setBuddy('ozone'); }}>🗑️ Remove</button>
+            </div>
+            <button className="primary-button" onClick={() => { setEditing(false); setBuddy('custom'); setPhase('atmo'); }}>Play with {custom.name || 'My Buddy'}! 🎉</button>
+          </div>
+        )}
       </>) : (<>
         <h2>Select atmosphere</h2>
         <div className="tb-grid">{ATMOS.map((a) => (
