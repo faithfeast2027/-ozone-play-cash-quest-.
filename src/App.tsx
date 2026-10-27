@@ -649,7 +649,8 @@ function App() {
               <button className={`character-card ${activeCharacter.id === 'photo' ? 'active' : ''}`} onClick={() => setActiveCharacter(photoChar)}>
                 <img src={photoChar.image} alt={photoChar.name} style={{ objectFit: 'contain' }} />
                 <div><strong>{photoChar.name}</strong><small>{photoChar.perk}</small></div>
-                {activeCharacter.id === 'photo' ? <span className="active-badge"><Check size={11} /> Active</span> : <span className="lock-badge" role="button" onClick={(e) => { e.stopPropagation(); photoInput.current?.click(); }}>📷 New</span>}
+                {activeCharacter.id === 'photo' && <span className="active-badge"><Check size={11} /> Active</span>}
+                <span role="button" aria-label="Change photo" onClick={(e) => { e.stopPropagation(); photoInput.current?.click(); }} style={{ position: 'absolute', top: 6, left: 6, zIndex: 2, padding: '4px 8px', borderRadius: 999, background: 'rgba(0,0,0,.6)', color: '#fff', font: "700 11px system-ui, sans-serif" }}>📷 Change</span>
               </button>
             ) : (
               <button className="character-card" style={{ borderStyle: 'dashed' }} onClick={() => photoInput.current?.click()}>

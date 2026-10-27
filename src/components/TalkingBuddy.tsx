@@ -109,7 +109,8 @@ export default function TalkingBuddy({ onClose }: { onClose: () => void }) {
           {custom ? (
             <button className={`tb-card tb-custom ${buddy === 'custom' ? 'on' : ''}`} onClick={() => { setBuddy('custom'); setPhase('atmo'); }}>
               <img src={custom.img} alt="" /><b>{custom.name || 'My Buddy'}</b><small>{custom.gender === 'f' ? 'Her voice' : 'His voice'}</small>
-              <span className="tb-custom-edit" role="button" onClick={(e) => { e.stopPropagation(); setEditing(true); }}>✏️</span>
+              <span className="tb-custom-edit" role="button" onClick={(e) => { e.stopPropagation(); fileRef.current?.click(); }}>📷 Change</span>
+              <span className="tb-custom-edit tb-custom-edit2" role="button" onClick={(e) => { e.stopPropagation(); setEditing(true); }}>✏️</span>
             </button>
           ) : (
             <button className="tb-card tb-custom tb-custom-new" onClick={() => fileRef.current?.click()}>
