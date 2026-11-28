@@ -4,6 +4,7 @@ import maplibregl, { type GeoJSONSource, type StyleSpecification } from 'maplibr
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { X, Crosshair, Layers, MapPin, Sparkles, Loader2, Home, Footprints, ScanEye } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { tryEggAfterCheckIn, TIER_INFO } from '@/lib/hatchery';
 import { reportGameResult } from '@/lib/progress';
 import { unlockAudio } from '@/lib/sfx';
 import LandMeter, { LandChip } from '@/components/LandMeter';
@@ -229,6 +230,7 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
     const total = r.visitor_reward + (r.boost_bonus ?? 0) + (r.sponsor_bonus ?? 0);
     reportGameResult('livemap', total);
     onWalletUpdate(); loadPlots(); refreshLand();
+    tryEggAfterCheckIn(playerId).then((egg) => { if (egg) window.setTimeout(() => showToast(true, `🥚 You found a ${TIER_INFO[egg.tier].name} ${egg.km} km egg! Open the Hatchery in Quests.`), 2600); });
     return { ok: true, text: `+${total} sparks for showing up${r.sponsor_bonus ? ` · ${r.sponsor_bonus} bonus from ${r.sponsor_name}` : ''}${r.boost_bonus ? ' · Rush Hour bonus!' : ''}${r.owner_name ? ` · ${r.owner_name} earned ${r.owner_reward}` : ''}` };
   };
 

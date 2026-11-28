@@ -9,6 +9,7 @@ import type { PersonaId } from '@/lib/characters';
 import { reportBuddyActivity } from '@/lib/progress';
 import { addXp, allBuddies, has, nextUnlock, xpToNext, MAX_LEVEL, type BuddyProgress } from '@/lib/buddyLevels';
 import { rollTreasure, useTreasure, TREASURES, STEPS_PER_FIND, treasureCapReached, treasureById, type TreasureDef, type TreasureId } from '@/lib/treasure';
+import { useBuddyLooks, withLook } from '@/lib/hatchery';
 import '@/ar-companions.css';
 
 // "Walk With Me" — the crew walks beside you in AR Drops.
@@ -106,6 +107,7 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather
   const [sel, setSel] = useState<PersonaId>(() => (AR_BUDDIES.some((b) => b.id === read(PICK_KEY)) ? read(PICK_KEY) as PersonaId : 'ozone'));
   const [picker, setPicker] = useState(false);
   const shop = useShop();
+  const looks = useBuddyLooks();
   const [shopOpen, setShopOpen] = useState(false);
   const [shopFor, setShopFor] = useState<PersonaId | null>(null);
   const [sparks, setSparks] = useState<number | null>(null);
@@ -364,7 +366,7 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather
                   <span key={a.n} className={`arc-body ${cls}`} style={{ animationDelay: a.kind === 'walk' || a.kind === 'idle' ? `${i * -0.19}s` : '0s' }}>
                     {(() => { const w = shop.worn[b.id] ?? {}; const glow = itemById(w.glow); const hat = itemById(w.hat); const face = itemById(w.face);
                       return <>
-                        <img src={b.img} alt="" draggable={false} className={glow?.rainbow ? 'arc-rainbow' : undefined} style={glow?.color ? { filter: `drop-shadow(0 0 10px ${glow.color}) drop-shadow(0 0 22px ${glow.color}) drop-shadow(0 6px 10px rgba(0,0,0,.45))` } : undefined} />
+                        <img src={b.img} alt="" draggable={false} {...withLook(looks, b.id, glow?.rainbow ? 'arc-rainbow' : undefined, glow?.color ? { filter: `drop-shadow(0 0 10px ${glow.color}) drop-shadow(0 0 22px ${glow.color}) drop-shadow(0 6px 10px rgba(0,0,0,.45))` } : undefined)} />
                         {hat && <span className={`arc-acc acc-hat ${hat.id}`} aria-hidden>{wornIcon(hat)}</span>}
                         {face && <span className={`arc-acc acc-face ${face.id}`} aria-hidden>{wornIcon(face)}</span>}
                       </>; })()}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { sfx, haptic, unlockAudio } from '@/lib/sfx';
 import GhostRaces, { GhostRecorderStrip } from '@/components/GhostRaces';
+import { EggMini } from '@/components/Hatchery';
 import {
   X,
   Footprints,
@@ -331,6 +332,7 @@ export default function WalkEarn({ onClose, onWalletUpdate }: Props) {
               </p>
             )}
 
+            <EggMini key={history[0]?.id ?? 'none'} />
             <div className="walk-history">
               <strong>Recent walks</strong>
               {history.length === 0 ? (
