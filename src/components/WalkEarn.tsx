@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { sfx, haptic, unlockAudio } from '@/lib/sfx';
+import GhostRaces, { GhostRecorderStrip } from '@/components/GhostRaces';
 import {
   X,
   Footprints,
@@ -52,6 +53,7 @@ export default function WalkEarn({ onClose, onWalletUpdate }: Props) {
   const [distanceM, setDistanceM] = useState(0);
   const [gpsStatus, setGpsStatus] = useState<'idle' | 'searching' | 'tracking' | 'denied'>('idle');
   const [history, setHistory] = useState<WalkSession[]>([]);
+  const [ghostsOpen, setGhostsOpen] = useState(false);
 
   const watchIdRef = useRef<number | null>(null);
   const lastPosRef = useRef<{ lat: number; lon: number; t: number } | null>(null);
@@ -292,6 +294,7 @@ export default function WalkEarn({ onClose, onWalletUpdate }: Props) {
               {gpsStatus === 'tracking' && 'Live tracking active'}
               {gpsStatus === 'denied' && 'Location permission denied'}
             </div>
+            <GhostRecorderStrip active={gpsStatus === 'tracking'} onOpen={() => setGhostsOpen(true)} />
             {coinPop && (
               <div className="walk-coin-pop" role="status" style={{ textAlign: 'center', fontWeight: 800, fontSize: 18, color: '#f5c542', margin: '4px 0', textShadow: '0 0 12px #f5c54288' }}>
                 🪙 Ching ching! {Math.floor(steps / 444) * 444} steps
@@ -352,12 +355,14 @@ export default function WalkEarn({ onClose, onWalletUpdate }: Props) {
                 </button>
               ))}
             </div>
+            <button className="boost-button" onClick={() => setGhostsOpen(true)} style={{ marginBottom: 8 }}>👻 Friendly Ghost Buddies</button>
             <button className="portal-link" onClick={handlePortal}>
               <RotateCcw size={13} /> Manage your subscription
             </button>
           </div>
         )}
       </div>
+      {ghostsOpen && <div onClick={(e) => e.stopPropagation()}><GhostRaces playerId={playerIdRef.current} onClose={() => setGhostsOpen(false)} onWalletUpdate={onWalletUpdate} /></div>}
     </div>
   );
 }

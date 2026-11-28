@@ -9,6 +9,7 @@ import { unlockAudio } from '@/lib/sfx';
 import LandMeter, { LandChip } from '@/components/LandMeter';
 import { fetchLandStats, type LandStats } from '@/lib/landStats';
 import ARDrops, { requestOrientationPermission, type ARFix, type CollectResult } from '@/components/ARDrops';
+import GhostRaces from '@/components/GhostRaces';
 
 const CELL = 0.0005; // ~55 m grid
 const PLOT_PRICE = 500;
@@ -74,6 +75,7 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
   const [ar, setAr] = useState<null | 'granted' | 'denied' | 'not-needed'>(null);
   const [land, setLand] = useState<LandStats | null>(null);
   const [landOpen, setLandOpen] = useState(false);
+  const [ghostsOpen, setGhostsOpen] = useState(false);
   const fixRef = useRef<Fix | null>(null);
   fixRef.current = fix;
 
@@ -274,6 +276,7 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
         <button style={btn} onClick={() => setStyle(style === 'sat' ? '3d' : 'sat')}><Layers size={15} /> {style === 'sat' ? '3D city' : 'Satellite'}</button>
         <button style={btn} onClick={recenter}><Crosshair size={15} /> Me</button>
         <button style={{ ...btn, color: '#d7b8ff', borderColor: '#b07cff88' }} onClick={openAR}><ScanEye size={15} /> AR</button>
+        <button style={{ ...btn, color: '#e6dcff', borderColor: '#b07bff88' }} onClick={() => setGhostsOpen(true)}>👻 Ghosts</button>
         <span style={{ ...btn, color: '#b9f17b' }}><Sparkles size={14} /> {sparkBalance.toLocaleString()}</span>
         {userId && <LandChip stats={land} onOpen={() => { refreshLand(); setLandOpen(true); }} />}
       </div>
@@ -335,6 +338,8 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
       )}
 
       {landOpen && <LandMeter stats={land} onClose={() => setLandOpen(false)} onRefresh={refreshLand} />}
+
+      {ghostsOpen && <GhostRaces playerId={playerId} onClose={() => setGhostsOpen(false)} onWalletUpdate={onWalletUpdate} />}
 
       {ar && <ARDrops orientation={ar} onClose={() => setAr(null)} onCollect={(f) => runCheckIn(f)} />}
 
