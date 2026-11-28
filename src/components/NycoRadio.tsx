@@ -59,6 +59,7 @@ export default function NycoRadio({ playerId, isAdmin = false, signedIn, onWalle
   const [inviteMsg, setInviteMsg] = useState('');
   const [suno, setSuno] = useState<string | null>(null);
   const [sunoAll, setSunoAll] = useState(false);
+  const [sunoMin, setSunoMin] = useState(false);
   const inviteFriends = useCallback(async () => {
     let uid = '';
     try { const { data } = await supabase.auth.getSession(); uid = data.session?.user.id ?? ''; } catch { /* ignore */ }
@@ -277,12 +278,33 @@ export default function NycoRadio({ playerId, isAdmin = false, signedIn, onWalle
         <button className="nr-party-pill" onClick={() => setRadioUi({ open: true })}><span className="nr-live-dot" /> 🎧 Listen party live · +{party!.reward}</button>
       )}
 
-      {suno && (
-        <div style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: ui.open ? 'auto' : 'calc(env(safe-area-inset-bottom, 0px) + 84px)', top: ui.open ? 'calc(env(safe-area-inset-top, 0px) + 8px)' : 'auto', width: 'min(380px, 94vw)', zIndex: 1000, background: '#140a17', border: '1px solid rgba(255,60,172,.45)', borderRadius: 14, boxShadow: '0 10px 40px #000a', padding: 6 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, padding: '0 4px 4px' }}><b style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>🎵 {ORICHARDS.find((t) => t.id === suno)?.title || 'ORICHARD$'}</b><span style={{ display: 'flex', gap: 2 }}><button aria-label="Previous Suno song" onClick={() => sunoStep(-1)} style={{ background: 'transparent', border: 0, color: 'inherit', padding: 6 }}><SkipBack size={18} /></button><button aria-label="Next Suno song" onClick={() => sunoStep(1)} style={{ background: 'transparent', border: 0, color: 'inherit', padding: 6 }}><SkipForward size={18} /></button></span><button aria-label="Stop Suno song" onClick={() => setSuno(null)} style={{ background: 'transparent', border: 0, color: 'inherit', padding: 4 }}><X size={16} /></button></div>
-          <iframe title="ORICHARD$ on Suno" src={`https://suno.com/embed/${suno}`} style={{ width: '100%', height: 150, border: 0, borderRadius: 10, background: '#0b0f14' }} allow="autoplay; encrypted-media" />
-        </div>
-      )}
+      {suno && (() => {
+        const min = sunoMin && !ui.open;
+        const title = ORICHARDS.find((t) => t.id === suno)?.title || 'ORICHARD$';
+        return (
+          <div style={{ position: 'fixed', zIndex: 1000, background: '#140a17', border: '1px solid rgba(255,60,172,.45)', boxShadow: '0 10px 40px #000a', ...(min
+            ? { right: 10, bottom: 'calc(env(safe-area-inset-bottom, 0px) + 84px)', borderRadius: 999, padding: '2px 4px', display: 'flex', alignItems: 'center' }
+            : { left: '50%', transform: 'translateX(-50%)', bottom: ui.open ? 'auto' : 'calc(env(safe-area-inset-bottom, 0px) + 84px)', top: ui.open ? 'calc(env(safe-area-inset-top, 0px) + 8px)' : 'auto', width: 'min(380px, 94vw)', borderRadius: 14, padding: 6 }) }}>
+            {min ? (
+              <>
+                <button aria-label="Expand Suno player" onClick={() => setSunoMin(false)} style={{ background: 'transparent', border: 0, color: 'inherit', padding: 6, display: 'grid', placeItems: 'center' }}><span style={{ fontSize: 16 }}>🎵</span></button>
+                <button aria-label="Previous Suno song" onClick={() => sunoStep(-1)} style={{ background: 'transparent', border: 0, color: 'inherit', padding: 6, display: 'grid', placeItems: 'center' }}><SkipBack size={16} /></button>
+                <button aria-label="Next Suno song" onClick={() => sunoStep(1)} style={{ background: 'transparent', border: 0, color: 'inherit', padding: 6, display: 'grid', placeItems: 'center' }}><SkipForward size={16} /></button>
+              </>
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 2, fontSize: 12, padding: '0 4px 4px' }}>
+                <b style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>🎵 {title}</b>
+                <button aria-label="Previous Suno song" onClick={() => sunoStep(-1)} style={{ background: 'transparent', border: 0, color: 'inherit', padding: 6, display: 'grid', placeItems: 'center' }}><SkipBack size={18} /></button>
+                <button aria-label="Next Suno song" onClick={() => sunoStep(1)} style={{ background: 'transparent', border: 0, color: 'inherit', padding: 6, display: 'grid', placeItems: 'center' }}><SkipForward size={18} /></button>
+                {!ui.open && <button aria-label="Minimize Suno player" onClick={() => setSunoMin(true)} style={{ background: 'transparent', border: 0, color: 'inherit', padding: 6, display: 'grid', placeItems: 'center' }}><Minimize2 size={16} /></button>}
+                <button aria-label="Stop Suno song" onClick={() => { setSuno(null); setSunoMin(false); }} style={{ background: 'transparent', border: 0, color: 'inherit', padding: 6, display: 'grid', placeItems: 'center' }}><X size={16} /></button>
+              </div>
+            )}
+            <iframe title="ORICHARD$ on Suno" src={`https://suno.com/embed/${suno}`} allow="autoplay; encrypted-media"
+              style={min ? { position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none', border: 0, left: 0, top: 0 } : { width: '100%', height: 150, border: 0, borderRadius: 10, background: '#0b0f14', display: 'block' }} />
+          </div>
+        );
+      })()}
       {ui.open && (
         <div className="nr-backdrop" onClick={() => setRadioUi({ open: false })}>
           <div className="nr-sheet" role="dialog" aria-label="Nycodizzyyy Radio" onClick={(e) => e.stopPropagation()}>
