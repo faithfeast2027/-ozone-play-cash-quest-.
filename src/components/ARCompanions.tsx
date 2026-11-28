@@ -256,6 +256,21 @@ export default function ARCompanions({ celebrate = 0, bottomOffset = 96, weather
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [celebrate]);
 
+  // Nycodizzyyy Radio: dance while music plays (event from NycoRadio; ping asks for current state)
+  const levelsRef = useRef(levels); levelsRef.current = levels;
+  useEffect(() => {
+    let t = 0;
+    const onMusic = (e: Event) => {
+      window.clearInterval(t);
+      if (!(e as CustomEvent<{ playing?: boolean }>).detail?.playing) return;
+      const go = () => shownRef.current.forEach((b, i) => window.setTimeout(() => setAct(b.id, { kind: 'dance', dance: pick(dancesFor(levelsRef.current[b.id]?.level ?? 1)) }, 3600), i * 140));
+      go(); t = window.setInterval(go, 8000);
+    };
+    window.addEventListener('ozone-music', onMusic);
+    window.dispatchEvent(new Event('ozone-music-ping'));
+    return () => { window.removeEventListener('ozone-music', onMusic); window.clearInterval(t); };
+  }, [setAct]);
+
   const danceParty = () => {
     sfx.combo(3); haptic([10, 30, 10]);
     shown.forEach((b, i) => { const d = dancesFor(lv(b.id)); window.setTimeout(() => setAct(b.id, { kind: 'dance', dance: mode === 'all' ? d[(i + Math.floor(Date.now() / 1000)) % d.length] : pick(d) }, 4200), i * 140); });
