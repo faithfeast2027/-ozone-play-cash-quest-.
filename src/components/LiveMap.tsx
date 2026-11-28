@@ -8,6 +8,7 @@ import { reportGameResult } from '@/lib/progress';
 import { unlockAudio } from '@/lib/sfx';
 import LandMeter, { LandChip } from '@/components/LandMeter';
 import { fetchLandStats, type LandStats } from '@/lib/landStats';
+import { LiveMapExtras } from '@/components/NightHunt';
 import ARDrops, { requestOrientationPermission, type ARFix, type CollectResult } from '@/components/ARDrops';
 
 const CELL = 0.0005; // ~55 m grid
@@ -333,6 +334,8 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
           {myPlots.length > 0 && <small style={{ display: 'block', marginTop: 10, color: '#9badab', fontSize: 11 }}>You own {myPlots.length} plot{myPlots.length > 1 ? 's' : ''} in view{land ? ` · ${land.plots.length} total` : ''}.</small>}
         </div>
       )}
+
+      <LiveMapExtras mapRef={mapRef} fix={fix} />
 
       {landOpen && <LandMeter stats={land} onClose={() => setLandOpen(false)} onRefresh={refreshLand} />}
 

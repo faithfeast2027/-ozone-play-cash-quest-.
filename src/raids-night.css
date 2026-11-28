@@ -1,0 +1,133 @@
+/* AR Boss Raids + Night Mode Hunts (Friendly Ghost Buddies). Dark/pink neon, mobile-first. */
+
+/* ---------- Boss sprite ---------- */
+.boss-sprite { position: relative; display: grid; place-items: center; --boss-glow: #ff4f9a; }
+.boss-aura { position: absolute; inset: -6%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--boss-glow) 55%, transparent), transparent 72%); animation: boss-pulse 2s ease-in-out infinite; pointer-events: none; }
+.boss-svg { position: relative; width: 100%; height: 100%; filter: drop-shadow(0 0 14px var(--boss-glow)); animation: boss-bob 2.6s ease-in-out infinite; transform-origin: 50% 80%; }
+.boss-svg.hurt { animation: boss-hurt .28s ease-out, boss-bob 2.6s ease-in-out .28s infinite; }
+.boss-sprite.defeated .boss-svg { animation: boss-fall 1.2s ease-in forwards; filter: grayscale(.8) drop-shadow(0 0 6px #000); }
+.boss-puff { animation: boss-puff 2.4s ease-in-out infinite; } .boss-puff.p2 { animation-delay: -1.2s; }
+.boss-bolt { animation: boss-flicker .7s steps(2) infinite; } .boss-bolt.b2 { animation-delay: -.35s; }
+.boss-drip { animation: boss-drip 1.8s ease-in infinite; } .boss-drip.d2 { animation-delay: -.9s; }
+@keyframes boss-bob { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-4%) scale(1.02, .98); } }
+@keyframes boss-pulse { 0%, 100% { opacity: .55; transform: scale(.95); } 50% { opacity: 1; transform: scale(1.06); } }
+@keyframes boss-hurt { 0% { transform: translateX(0) scale(1); filter: brightness(2.2) drop-shadow(0 0 20px #fff); } 30% { transform: translateX(-5%) scale(.94); } 60% { transform: translateX(4%) scale(.97); } 100% { transform: translateX(0) scale(1); } }
+@keyframes boss-fall { to { transform: translateY(18%) rotate(-12deg) scale(.85); opacity: .55; } }
+@keyframes boss-puff { 0%, 100% { transform: translate(0, 0) scale(1); opacity: .6; } 50% { transform: translate(-6px, -10px) scale(1.4); opacity: .2; } }
+@keyframes boss-flicker { 0% { opacity: 1; } 100% { opacity: .15; } }
+@keyframes boss-drip { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(14px); opacity: 0; } }
+
+/* ---------- HP bar ---------- */
+.raid-hp { position: relative; height: 18px; border-radius: 999px; background: #1a0f1a; border: 1px solid #ffffff33; overflow: hidden; min-width: 140px; }
+.raid-hp i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; transition: width .35s ease; box-shadow: 0 0 12px var(--boss-glow, #ff4f9a); }
+.raid-hp span { position: relative; display: block; text-align: center; font: 700 10px/18px 'DM Mono', monospace; color: #fff; text-shadow: 0 1px 2px #000; }
+
+/* ---------- Raid screen ---------- */
+.raid-screen { position: fixed; inset: 0; z-index: 90; overflow-y: auto; -webkit-overflow-scrolling: touch; color: #fff0f7; padding: max(14px, env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom));
+  background: radial-gradient(120% 70% at 50% 35%, color-mix(in srgb, var(--boss-glow) 26%, #170818) 0%, #0b0610 70%); -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.raid-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.raid-top .ar-btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 13px; border-radius: 12px; background: #1a0f1aeb; border: 1px solid #7a2f5e; color: #fff0f7; font: 600 11px 'DM Mono', monospace; }
+.raid-chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 12px; background: #1a0f1aeb; border: 1px solid var(--boss-glow); color: var(--boss-glow); font: 700 11px 'DM Mono', monospace; letter-spacing: .06em; }
+.raid-center { display: grid; place-items: center; min-height: 60vh; }
+.raid-head { text-align: center; margin: 14px auto 0; max-width: 460px; display: grid; gap: 6px; }
+.raid-head h2 { margin: 0; font-size: 28px; letter-spacing: .02em; text-shadow: 0 0 18px var(--boss-glow); }
+.raid-head p { margin: 0; display: inline-flex; gap: 5px; align-items: center; justify-content: center; font-size: 12px; color: #e3b0c8; }
+.raid-boss-btn { display: grid; place-items: center; margin: 8px auto 0; background: transparent; border: 0; padding: 0; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+.raid-boss-btn:active .boss-svg { transform: scale(.96); }
+.raid-boss-btn.cooldown .boss-aura { opacity: .25; }
+.raid-status { text-align: center; display: grid; gap: 6px; margin: 4px auto 0; max-width: 460px; font-size: 13px; }
+.raid-status span { display: inline-flex; gap: 6px; align-items: center; justify-content: center; color: #e3b0c8; }
+.raid-status span.ok { color: #b9f17b; }
+.raid-status small { color: #c99ab4; font-size: 11px; }
+.raid-board { margin: 16px auto 0; max-width: 460px; padding: 14px; border-radius: 18px; background: #1a0f1acc; border: 1px solid #7a2f5e; }
+.raid-eyebrow { margin: 0 0 8px; display: flex; gap: 6px; align-items: center; font: 700 10px 'DM Mono', monospace; letter-spacing: .14em; color: #ff8fbd; }
+.raid-row { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; padding: 7px 0; border-top: 1px solid #ffffff14; font-size: 13px; }
+.raid-row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.raid-row span:first-child { font: 700 11px 'DM Mono', monospace; color: #ff8fbd; }
+.raid-row span:last-child { font: 600 12px 'DM Mono', monospace; color: #ffd23f; }
+.raid-muted { margin: 0; font-size: 12px; color: #c99ab4; }
+.raid-toast { position: fixed; left: 14px; right: 14px; top: calc(max(14px, env(safe-area-inset-top)) + 56px); z-index: 95; padding: 11px 13px; border-radius: 14px; background: #efad93; color: #2b0f22; font-size: 13px; font-weight: 600; text-align: center; }
+.raid-float { position: fixed; z-index: 96; pointer-events: none; transform: translate(-50%, -50%); font: 900 24px 'DM Mono', monospace; color: #fff36b; text-shadow: 0 0 10px #ff4f9a, 0 2px 0 #000; animation: raid-float .9s ease-out forwards; }
+@keyframes raid-float { to { transform: translate(-50%, -150%) scale(1.3); opacity: 0; } }
+.raid-victory { position: fixed; inset: 0; z-index: 97; display: grid; place-items: center; padding: 18px; background: #000b; }
+.raid-victory-card { max-width: 360px; width: 100%; text-align: center; padding: 22px; border-radius: 22px; background: linear-gradient(160deg, #2b0f22, #120814); border: 1px solid #ff4f9a; box-shadow: 0 0 40px #ff4f9a66; color: #fff0f7; display: grid; gap: 8px; justify-items: center; }
+.raid-victory-card h2 { margin: 0; font-size: 24px; }
+.raid-victory-card p { margin: 0; font-size: 14px; }
+
+/* ---------- Banner ---------- */
+.raid-banner { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: 16px; text-align: left; color: #fff0f7; cursor: pointer;
+  background: linear-gradient(100deg, #2b0f22f2, #1a0f1af2); border: 1px solid var(--boss-glow, #ff4f9a); box-shadow: 0 0 22px color-mix(in srgb, var(--boss-glow, #ff4f9a) 45%, transparent); animation: raid-banner-glow 1.6s ease-in-out infinite; }
+.raid-banner-icon { font-size: 24px; animation: boss-bob 1.6s ease-in-out infinite; }
+.raid-banner-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.raid-banner-main b { font-size: 14px; }
+.raid-banner-main small { font: 600 10px 'DM Mono', monospace; color: #e3b0c8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.raid-banner-go { padding: 7px 10px; border-radius: 10px; background: var(--boss-glow, #ff4f9a); color: #1a0f1a; font: 800 11px 'DM Mono', monospace; white-space: nowrap; }
+@keyframes raid-banner-glow { 50% { box-shadow: 0 0 34px color-mix(in srgb, var(--boss-glow, #ff4f9a) 70%, transparent); } }
+
+/* ---------- Admin picker ---------- */
+.raid-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.raid-pick button { display: grid; justify-items: center; gap: 4px; padding: 8px 4px; border-radius: 14px; background: #10181d; border: 1px solid #34444a; color: inherit; }
+.raid-pick button.on { border-color: var(--boss-glow); box-shadow: 0 0 14px var(--boss-glow); }
+.raid-pick small { font-size: 11px; }
+
+/* ---------- Live Map markers + night styling ---------- */
+.lm-extras { position: absolute; left: 14px; right: 60px; top: 112px; z-index: 2; display: grid; gap: 8px; justify-items: start; pointer-events: none; }
+.lm-extras > * { pointer-events: auto; }
+.raid-marker { position: relative; width: 56px; height: 56px; border: 0; background: transparent; padding: 0; cursor: pointer; --boss-glow: #ff4f9a; }
+.raid-marker-ring { position: absolute; inset: -8px; border-radius: 50%; border: 3px solid var(--boss-glow); box-shadow: 0 0 18px var(--boss-glow); animation: raid-ring 1.4s ease-out infinite; }
+.raid-marker-core { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; font-size: 30px; background: radial-gradient(circle, #2b0f22, #120814); border: 2px solid var(--boss-glow); box-shadow: 0 0 22px var(--boss-glow); }
+.raid-marker-label { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 6px); white-space: nowrap; padding: 3px 7px; border-radius: 8px; background: #1a0f1aee; border: 1px solid var(--boss-glow); color: #fff; font: 700 10px 'DM Mono', monospace; }
+@keyframes raid-ring { 0% { transform: scale(.85); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+
+.ozn-night .maplibregl-canvas { filter: brightness(.5) saturate(1.35) hue-rotate(-18deg) contrast(1.1); transition: filter .8s; }
+.ozn-night::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background: radial-gradient(130% 90% at 50% 40%, transparent 55%, #2a0b4a88 100%); box-shadow: inset 0 0 90px #b07cff44, inset 0 0 30px #6be4ff22; }
+.night-chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 11px; border-radius: 12px; background: #140a24eb; border: 1px solid #b07cff; color: #e6d4ff; font: 700 11px 'DM Mono', monospace; box-shadow: 0 0 16px #b07cff66, inset 0 0 10px #6be4ff22; text-shadow: 0 0 8px #b07cff; }
+.night-marker { position: relative; width: 30px; height: 30px; border: 0; background: transparent; padding: 0; cursor: pointer; --neon: #c77dff; }
+.night-marker.cyan { --neon: #4ef2ff; }
+.night-marker-glow { position: absolute; inset: -14px; border-radius: 50%; background: radial-gradient(closest-side, var(--neon), transparent 70%); opacity: .8; animation: boss-pulse 1.6s ease-in-out infinite; }
+.night-marker-core { position: absolute; inset: 5px; transform: rotate(45deg); border-radius: 22%; background: linear-gradient(135deg, #fff, var(--neon) 55%, #2a0b4a); box-shadow: 0 0 14px var(--neon), 0 0 4px #fff; }
+.night-marker.in-range .night-marker-glow { inset: -22px; animation-duration: .8s; }
+.night-marker.claimed { filter: grayscale(.9) brightness(.7); }
+.night-marker.claimed .night-marker-glow { display: none; }
+.night-toast { position: fixed; left: 14px; right: 14px; top: calc(max(14px, env(safe-area-inset-top)) + 60px); z-index: 85; padding: 11px 13px; border-radius: 14px; font-size: 13px; font-weight: 600; text-align: center; }
+.night-toast.ok { background: #d7b8ff; color: #1a0b2e; box-shadow: 0 0 20px #b07cff; }
+.night-toast.bad { background: #efad93; color: #2b0f22; }
+
+/* ---------- AR layer ---------- */
+.nr-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; --horizon: 50%; }
+.nr-layer > * { pointer-events: auto; }
+.nr-boss { position: absolute; transform: translateX(-50%); background: transparent; border: 0; padding: 0; transition: left .08s linear; -webkit-tap-highlight-color: transparent; --boss-glow: #ff4f9a; }
+.nr-boss.cooldown .boss-aura { opacity: .25; }
+.nr-boss.in-range .boss-aura { inset: -16%; }
+.nr-boss-label { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 2px); display: grid; gap: 4px; justify-items: center; padding: 6px 9px; border-radius: 12px; background: #1a0f1ae6; border: 1px solid var(--boss-glow); white-space: nowrap; pointer-events: none; color: #fff; }
+.nr-boss-label b { font-size: 13px; } .nr-boss-label small { font: 600 10px 'DM Mono', monospace; color: var(--boss-glow); }
+.nr-gem { position: absolute; transform: translate(-50%, -50%); background: transparent; border: 0; padding: 0; display: grid; justify-items: center; transition: left .08s linear; -webkit-tap-highlight-color: transparent; }
+.nr-gem.done { filter: grayscale(.85) brightness(.75); }
+.nr-ghost { position: absolute; right: 70%; bottom: 55%; pointer-events: none; animation: ghost-float 3s ease-in-out infinite; filter: drop-shadow(0 0 10px #d7b8ff); }
+.nr-gem-label { margin-top: 4px; padding: 3px 7px; border-radius: 8px; background: #140a24e0; border: 1px solid #b07cff; color: #e6d4ff; font: 700 10px 'DM Mono', monospace; white-space: nowrap; }
+.nr-gem.in-range .nr-gem-label { border-color: #4ef2ff; color: #bff7ff; box-shadow: 0 0 12px #4ef2ff; }
+.nr-spin { position: absolute; top: 30%; color: #fff; }
+.nr-chip { position: absolute; right: 12px; top: calc(max(14px, env(safe-area-inset-top)) + 150px); }
+.nr-dock { position: absolute; left: 12px; right: 12px; top: calc(max(14px, env(safe-area-inset-top)) + 196px); display: grid; gap: 6px; justify-items: start; pointer-events: none; }
+.nr-dock > * { pointer-events: auto; }
+.nr-dock-raid, .nr-dock-gem { display: inline-flex; align-items: center; gap: 7px; padding: 9px 12px; border-radius: 12px; background: #1a0f1aeb; color: #fff0f7; font: 700 11px 'DM Mono', monospace; border: 1px solid var(--boss-glow, #b07cff); box-shadow: 0 0 14px color-mix(in srgb, var(--boss-glow, #b07cff) 45%, transparent); }
+.nr-dock-gem.in-range { border-color: #4ef2ff; box-shadow: 0 0 16px #4ef2ff; }
+.nr-dock-note { padding: 4px 8px; border-radius: 8px; background: #140a24cc; color: #e6d4ff; font-size: 11px; }
+
+/* neon gem */
+.neon-gem { position: relative; display: inline-block; --neon: #c77dff; animation: nr-bob 2.2s ease-in-out infinite; }
+.neon-gem.cyan { --neon: #4ef2ff; }
+.neon-gem::before { content: ''; position: absolute; inset: -55%; border-radius: 50%; background: radial-gradient(closest-side, var(--neon), transparent 70%); opacity: .75; animation: boss-pulse 1.6s ease-in-out infinite; }
+.neon-gem i { position: absolute; inset: 14%; transform: rotate(45deg); border-radius: 22%; background: linear-gradient(135deg, #fff 0%, var(--neon) 50%, #2a0b4a 100%); box-shadow: 0 0 18px var(--neon), 0 0 6px #fff, inset -5px -5px 12px #0005; }
+
+/* Friendly Ghost Buddy */
+.ghost-buddy { display: block; overflow: visible; }
+.ghost-wave { transform-origin: 14px 66px; animation: ghost-wave 1.4s ease-in-out infinite; }
+@keyframes ghost-float { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-8px) rotate(3deg); } }
+@keyframes ghost-wave { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-18deg); } }
+@keyframes nr-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .boss-svg, .boss-aura, .raid-banner, .raid-marker-ring, .night-marker-glow, .neon-gem, .nr-ghost, .ghost-wave { animation: none !important; }
+}
