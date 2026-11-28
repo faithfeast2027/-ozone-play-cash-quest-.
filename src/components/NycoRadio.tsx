@@ -296,7 +296,7 @@ export default function NycoRadio({ playerId, isAdmin = false, signedIn, onWalle
                 <b style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>🎵 {title}</b>
                 <button aria-label="Previous Suno song" onClick={() => sunoStep(-1)} style={{ background: 'transparent', border: 0, color: 'inherit', padding: 6, display: 'grid', placeItems: 'center' }}><SkipBack size={18} /></button>
                 <button aria-label="Next Suno song" onClick={() => sunoStep(1)} style={{ background: 'transparent', border: 0, color: 'inherit', padding: 6, display: 'grid', placeItems: 'center' }}><SkipForward size={18} /></button>
-                {!ui.open && <button aria-label="Minimize Suno player" onClick={() => setSunoMin(true)} style={{ background: 'transparent', border: 0, color: 'inherit', padding: 6, display: 'grid', placeItems: 'center' }}><Minimize2 size={16} /></button>}
+                {<button aria-label="Minimize Suno player" onClick={() => { setSunoMin(true); setRadioUi({ open: false }); }} style={{ background: 'transparent', border: 0, color: 'inherit', padding: 6, display: 'grid', placeItems: 'center' }}><Minimize2 size={16} /></button>}
                 <button aria-label="Stop Suno song" onClick={() => { setSuno(null); setSunoMin(false); }} style={{ background: 'transparent', border: 0, color: 'inherit', padding: 6, display: 'grid', placeItems: 'center' }}><X size={16} /></button>
               </div>
             )}
