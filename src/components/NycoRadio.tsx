@@ -8,6 +8,9 @@ import {
   useRadioUi, setRadioUi, announceMusic, loadYouTubeApi, type Progress, type Party, type YTPlayer,
 } from '@/lib/soundtrack';
 import '@/nyco-radio.css';
+import { supabase } from '@/lib/supabase';
+import { SITE } from '@/lib/growth';
+import { ORICHARDS, ORICHARDS_PROFILE } from '@/lib/orichards';
 
 type Props = { playerId: string; isAdmin?: boolean; signedIn: boolean; onWalletUpdate?: () => void };
 type Toast = { text: string; confetti?: boolean; n: number };
@@ -44,7 +47,7 @@ export default function NycoRadio({ playerId, isAdmin = false, signedIn, onWalle
   const watched = useRef({ id: '', last: -1, secs: 0, startedFor: '' });
   const claimingRef = useRef(false);
 
-  const unlocked = progress?.unlocked ?? 1;
+  const unlocked = TRACKS.length; // whole album open to everyone (Odane, Nov 28)
   unlockedRef.current = unlocked;
   partyRef.current = party;
   idxRef.current = idx;
@@ -53,6 +56,19 @@ export default function NycoRadio({ playerId, isAdmin = false, signedIn, onWalle
   const showToast = useCallback((text: string, confetti = false) => {
     setToast({ text, confetti, n: Date.now() });
   }, []);
+  const [inviteMsg, setInviteMsg] = useState('');
+  const [suno, setSuno] = useState<string | null>(null);
+  const [sunoAll, setSunoAll] = useState(false);
+  const inviteFriends = useCallback(async () => {
+    let uid = '';
+    try { const { data } = await supabase.auth.getSession(); uid = data.session?.user.id ?? ''; } catch { /* ignore */ }
+    const url = `${SITE}/?${uid ? `ref=${uid}&` : ''}radio=1`;
+    const text = partyRef.current && !partyRef.current.claimed
+      ? `Nycodizzyyy listen party is live on Ozone Play! Pull up, vibe out and earn sparks with me.`
+      : `Come listen to Nycodizzyyy's album "${ALBUM}" with me on Ozone Play and earn sparks.`;
+    try { if (navigator.share) { await navigator.share({ title: 'Ozone Play: Cash Quest', text, url }); return; } } catch { return; }
+    try { await navigator.clipboard.writeText(`${text} ${url}`); setInviteMsg('Link copied ✓'); window.setTimeout(() => setInviteMsg(''), 1800); } catch { /* ignore */ }
+  }, []);
   useEffect(() => { if (!toast) return; const t = window.setTimeout(() => setToast(null), toast.confetti ? 5200 : 3800); return () => window.clearTimeout(t); }, [toast]);
 
   // ---------------------------------------------------------------- progress + party polling
@@ -60,7 +76,7 @@ export default function NycoRadio({ playerId, isAdmin = false, signedIn, onWalle
     const p = await fetchProgress();
     if (!p) return;
     setProgress(p);
-    if (p.newly > 0) {
+    if (p.newly > 0 && unlockedRef.current < TRACKS.length) {
       const t = TRACKS[Math.min(p.unlocked, TRACKS.length) - 1];
       sfx.levelUp(); haptic([20, 40, 20, 40, 60]);
       showToast(p.newly > 1 ? `🔓 ${p.newly} new tracks unlocked! Latest: “${t.title}”` : `🔓 New track unlocked: “${t.title}”`, true);
@@ -296,10 +312,23 @@ export default function NycoRadio({ playerId, isAdmin = false, signedIn, onWalle
                 </div>
               )}
 
-              <div className="nr-progress">
-                <div className="nr-progress-top"><Footprints size={14} /><span><b>{unlocked}/{TRACKS.length}</b> tracks unlocked</span><span className="nr-steps">{steps.toLocaleString()} steps banked</span></div>
-                <div className="nr-progress-bar"><i style={{ width: `${pct}%` }} /></div>
-                <small>{nextAt ? `${Math.max(0, nextAt - steps).toLocaleString()} more steps unlocks “${TRACKS[unlocked]?.title}” · bank walks in Walk & Earn` : 'Whole album unlocked. Legend. 🏆'}</small>
+              <div className="nr-progress nr-suno">
+                <div className="nr-progress-top"><Radio size={14} /><span><b>ORICHARD$ on Suno</b> · {ORICHARDS.length} songs</span><a className="nr-steps" href={ORICHARDS_PROFILE} target="_blank" rel="noopener noreferrer">Profile <ExternalLink size={11} /></a></div>
+                {suno && <iframe key={suno} title="ORICHARD$ on Suno" src={`https://suno.com/embed/${suno}`} style={{ width: '100%', height: 240, border: 0, borderRadius: 12, marginTop: 8, background: '#0b0f14' }} allow="autoplay; encrypted-media" />}
+                <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0', display: 'grid', gap: 6 }}>
+                  {(sunoAll ? ORICHARDS : ORICHARDS.slice(0, 12)).map((t) => (
+                    <li key={t.id}><button onClick={() => { try { playerRef.current?.pauseVideo?.(); } catch { /* ignore */ } setSuno(t.id); }} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', background: suno === t.id ? 'rgba(255,60,172,.16)' : 'rgba(255,255,255,.04)', border: '1px solid rgba(255,60,172,.25)', borderRadius: 10, padding: 6, color: 'inherit', textAlign: 'left' }}>
+                      {t.img && <img src={t.img} alt="" loading="lazy" style={{ width: 38, height: 38, borderRadius: 8, objectFit: 'cover' }} />}
+                      <span style={{ flex: 1, minWidth: 0 }}><strong style={{ display: 'block', fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.title}</strong><small style={{ opacity: .7 }}>{fmtTime(t.sec)}</small></span>
+                      <Play size={15} />
+                    </button></li>
+                  ))}
+                </ul>
+                {ORICHARDS.length > 12 && <button className="nr-yt" style={{ width: '100%', marginTop: 8 }} onClick={() => setSunoAll((v) => !v)}>{sunoAll ? 'Show fewer' : `Show all ${ORICHARDS.length} songs`}</button>}
+              </div>
+              <div className="nr-progress nr-invite">
+                <div className="nr-progress-top"><Sparkles size={14} /><span><b>Whole album open</b> · {TRACKS.length} tracks</span></div>
+                <button className="nr-yt" style={{ width: '100%', marginTop: 8 }} onClick={inviteFriends}>{inviteMsg || (partyLive ? '🎉 Invite friends to the party' : '🎧 Invite friends to listen')}</button>
               </div>
 
               {isAdmin && (
