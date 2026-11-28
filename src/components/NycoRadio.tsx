@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pause, Play, SkipForward, X, Lock, Footprints, ExternalLink, ChevronUp, Minimize2, Loader2, Sparkles, Radio } from 'lucide-react';
+import { Pause, Play, SkipForward, SkipBack, X, Lock, Footprints, ExternalLink, ChevronUp, Minimize2, Loader2, Sparkles, Radio } from 'lucide-react';
 import { Confetti } from '@/components/Celebrations';
 import { sfx, haptic } from '@/lib/sfx';
 import {
@@ -206,6 +206,8 @@ export default function NycoRadio({ playerId, isAdmin = false, signedIn, onWalle
     if (playing) p.pauseVideo(); else p.playVideo();
   };
   const next = () => playIndex(nextUnlocked(idx));
+  const prev = () => playIndex((idx - 1 + TRACKS.length) % TRACKS.length);
+  const sunoStep = (d: number) => { const i = ORICHARDS.findIndex((t) => t.id === suno); const n = ORICHARDS[(i + d + ORICHARDS.length) % ORICHARDS.length]; if (n) setSuno(n.id); };
 
   const close = () => {
     try { playerRef.current?.pauseVideo(); } catch { /* ignore */ }
@@ -263,7 +265,7 @@ export default function NycoRadio({ playerId, isAdmin = false, signedIn, onWalle
             <small>{partyLive ? <><span className="nr-live-dot" /> Listen party · +{party!.reward} for a full song</> : `${ARTIST} · ${ALBUM}`}</small>
             <i className="nr-mini-bar" style={{ width: `${pos.d ? (pos.t / pos.d) * 100 : 0}%` }} />
           </button>
-          <button className="nr-ctl" aria-label={playing ? 'Pause' : 'Play'} onClick={toggle}>{loading ? <Loader2 size={18} className="spin" /> : playing ? <Pause size={18} /> : <Play size={18} />}</button>
+          <button className="nr-ctl" aria-label="Previous track" onClick={prev}><SkipBack size={17} /></button><button className="nr-ctl" aria-label={playing ? 'Pause' : 'Play'} onClick={toggle}>{loading ? <Loader2 size={18} className="spin" /> : playing ? <Pause size={18} /> : <Play size={18} />}</button>
           <button className="nr-ctl" aria-label="Next track" onClick={next} disabled={unlocked < 2}><SkipForward size={17} /></button>
           <button className="nr-ctl nr-ctl-sm" aria-label="Minimize player" onClick={() => setMode('bubble')}><Minimize2 size={14} /></button>
         </div>
@@ -277,7 +279,7 @@ export default function NycoRadio({ playerId, isAdmin = false, signedIn, onWalle
 
       {suno && (
         <div style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: ui.open ? 'auto' : 'calc(env(safe-area-inset-bottom, 0px) + 84px)', top: ui.open ? 'calc(env(safe-area-inset-top, 0px) + 8px)' : 'auto', width: 'min(380px, 94vw)', zIndex: 1000, background: '#140a17', border: '1px solid rgba(255,60,172,.45)', borderRadius: 14, boxShadow: '0 10px 40px #000a', padding: 6 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, padding: '0 4px 4px' }}><b>🎵 ORICHARD$ · {ORICHARDS.find((t) => t.id === suno)?.title || 'Suno'}</b><button aria-label="Stop Suno song" onClick={() => setSuno(null)} style={{ background: 'transparent', border: 0, color: 'inherit', padding: 4 }}><X size={16} /></button></div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, padding: '0 4px 4px' }}><b style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>🎵 {ORICHARDS.find((t) => t.id === suno)?.title || 'ORICHARD$'}</b><span style={{ display: 'flex', gap: 2 }}><button aria-label="Previous Suno song" onClick={() => sunoStep(-1)} style={{ background: 'transparent', border: 0, color: 'inherit', padding: 6 }}><SkipBack size={18} /></button><button aria-label="Next Suno song" onClick={() => sunoStep(1)} style={{ background: 'transparent', border: 0, color: 'inherit', padding: 6 }}><SkipForward size={18} /></button></span><button aria-label="Stop Suno song" onClick={() => setSuno(null)} style={{ background: 'transparent', border: 0, color: 'inherit', padding: 4 }}><X size={16} /></button></div>
           <iframe title="ORICHARD$ on Suno" src={`https://suno.com/embed/${suno}`} style={{ width: '100%', height: 150, border: 0, borderRadius: 10, background: '#0b0f14' }} allow="autoplay; encrypted-media" />
         </div>
       )}
@@ -303,7 +305,7 @@ export default function NycoRadio({ playerId, isAdmin = false, signedIn, onWalle
               <div className="nr-now">
                 <div><strong>{track.n}. {track.title}</strong><small>{ARTIST} · {fmtTime(track.seconds)}</small></div>
                 <div className="nr-now-ctl">
-                  <button className="nr-ctl" aria-label={playing ? 'Pause' : 'Play'} onClick={toggle}>{loading ? <Loader2 size={18} className="spin" /> : playing ? <Pause size={18} /> : <Play size={18} />}</button>
+                  <button className="nr-ctl" aria-label="Previous track" onClick={prev}><SkipBack size={17} /></button><button className="nr-ctl" aria-label={playing ? 'Pause' : 'Play'} onClick={toggle}>{loading ? <Loader2 size={18} className="spin" /> : playing ? <Pause size={18} /> : <Play size={18} />}</button>
                   <button className="nr-ctl" aria-label="Next track" onClick={next} disabled={unlocked < 2}><SkipForward size={17} /></button>
                 </div>
               </div>
