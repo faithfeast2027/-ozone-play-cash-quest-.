@@ -7,6 +7,7 @@ import { sfx, haptic } from '@/lib/sfx';
 import '@/ar-drops.css';
 import ARCompanions from '@/components/ARCompanions';
 import BuddyBoundary from '@/components/BuddyBoundary';
+import { ARBountyGem, ARBountyRow } from '@/components/GoldenBounty';
 
 // Pokémon-Go style "AR" view for Live Map sponsored spark drops.
 // No WebXR: rear camera via getUserMedia + compass (DeviceOrientation) + GPS (watchPosition),
@@ -77,8 +78,9 @@ export async function requestOrientationPermission(): Promise<OrientationPermiss
 
 type Placed = { drop: ARDrop; dist: number; edge: number; brg: number; inRange: boolean };
 
-export default function ARDrops({ onClose, onCollect, orientation }: {
+export default function ARDrops({ onClose, onCollect, orientation, onBountyWin }: {
   onClose: () => void;
+  onBountyWin?: () => void;
   onCollect: (fix: ARFix, drop: ARDrop) => Promise<CollectResult>;
   orientation: OrientationPermission;
 }) {
@@ -368,6 +370,7 @@ export default function ARDrops({ onClose, onCollect, orientation }: {
               </button>
             );
           })}
+          <ARBountyGem fix={fix} heading={heading} onWin={() => { setCelebrate((c) => c + 1); onBountyWin?.(); }} />
           <div className="ar-reticle" />
         </div>
       )}
@@ -387,6 +390,7 @@ export default function ARDrops({ onClose, onCollect, orientation }: {
       {geo === 'on' && fix && (showList || !compassOn) && (
         <div className="ar-list">
           <p className="ar-list-title">NEARBY DROPS · {placed.length}</p>
+          <ARBountyRow fix={fix} onWin={() => { setCelebrate((c) => c + 1); onBountyWin?.(); }} />
           {placed.length === 0 && <p className="ar-list-empty">No spark drops within a mile right now.</p>}
           {placed.map((p) => {
             const done = collected.has(p.drop.id);

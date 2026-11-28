@@ -1,0 +1,82 @@
+/* Golden Bounty: gold-on-dark styling shared by the explore banner, Live Map marker/card and AR gem. */
+:root { --gb-gold: #ffd23f; --gb-gold2: #ffb703; --gb-deep: #8a5a00; --gb-glow: rgba(255, 210, 63, .8); }
+
+/* ---------- explore banner ---------- */
+.gb-banner { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 14px; padding: 12px 14px; border-radius: 16px; text-align: left; cursor: pointer;
+  border: 1px solid #ffd23f88; color: #fff7d6; font: inherit;
+  background: linear-gradient(110deg, #2a1f05 0%, #4a3307 45%, #2a1f05 100%); background-size: 220% 100%;
+  box-shadow: 0 0 0 1px #ffd23f22, 0 8px 26px #ffb70333; animation: gb-sheen 3.2s linear infinite; }
+.gb-banner.claimed { animation: none; background: #1d1a10; border-color: #ffd23f44; box-shadow: none; opacity: .9; }
+.gb-banner-coin { font-size: 26px; filter: drop-shadow(0 0 8px var(--gb-glow)); animation: gb-bounce 1.4s ease-in-out infinite; }
+.gb-banner.claimed .gb-banner-coin { animation: none; filter: grayscale(.4); }
+.gb-banner-main { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.gb-banner-main b { font: 700 13px 'DM Mono', monospace; letter-spacing: .06em; color: var(--gb-gold); text-transform: uppercase; }
+.gb-banner-main small { font-size: 12px; color: #f3e3b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gb-banner-go { flex-shrink: 0; padding: 7px 10px; border-radius: 10px; background: var(--gb-gold); color: #241800; font: 700 11px 'DM Mono', monospace; }
+
+/* ---------- Live Map marker ---------- */
+.gb-marker-host { cursor: pointer; z-index: 3; }
+.gb-marker { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-bottom: 4px; -webkit-tap-highlight-color: transparent; }
+.gb-marker-coin { position: relative; z-index: 1; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; color: #241800;
+  background: radial-gradient(circle at 35% 30%, #fff6c2 0%, var(--gb-gold) 42%, var(--gb-gold2) 70%, var(--gb-deep) 100%);
+  border: 3px solid #fff3b0; box-shadow: 0 0 22px var(--gb-glow), 0 6px 14px #0008; animation: gb-bounce 1.4s ease-in-out infinite; }
+.gb-marker-ring { position: absolute; bottom: 4px; left: 50%; width: 54px; height: 54px; margin-left: -27px; border-radius: 50%; border: 3px solid var(--gb-gold); animation: gb-ring 1.8s ease-out infinite; pointer-events: none; }
+.gb-marker-ring.r2 { animation-delay: .9s; }
+.gb-marker-label { order: -1; padding: 4px 9px; border-radius: 999px; background: #1b1404ee; border: 1px solid #ffd23f99; color: var(--gb-gold); font: 700 11px 'DM Mono', monospace; white-space: nowrap; box-shadow: 0 4px 12px #0007; }
+.gb-marker.in-range .gb-marker-coin { width: 64px; height: 64px; }
+.gb-marker.claimed .gb-marker-coin { filter: grayscale(.7) brightness(.8); animation: none; box-shadow: 0 4px 10px #0008; }
+.gb-marker.claimed .gb-marker-ring { display: none; }
+.gb-marker.claimed .gb-marker-label { color: #e8dcae; border-color: #ffd23f44; }
+
+/* ---------- Live Map card ---------- */
+.gb-card { position: absolute; left: 12px; right: 12px; top: 112px; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px;
+  background: linear-gradient(110deg, #241a04f2, #3d2a06f2); border: 1px solid #ffd23f99; color: #fff7d6; box-shadow: 0 10px 28px #0008, 0 0 18px #ffb70333; }
+.gb-card.claimed { background: #17140cf0; border-color: #ffd23f44; box-shadow: 0 8px 20px #0007; }
+.gb-card-coin { font-size: 24px; filter: drop-shadow(0 0 6px var(--gb-glow)); }
+.gb-card-main { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.gb-card-main b { font: 700 11px 'DM Mono', monospace; letter-spacing: .08em; color: var(--gb-gold); }
+.gb-card-main small { font-size: 12px; color: #efdfae; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gb-card-btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; padding: 9px 12px; border-radius: 11px; border: 1px solid #ffd23f88; background: #1b1404; color: var(--gb-gold); font: 700 11px 'DM Mono', monospace; }
+.gb-card-btn.claim { background: var(--gb-gold); color: #241800; border-color: #fff3b0; box-shadow: 0 0 16px var(--gb-glow); animation: gb-pulse-btn 1.1s ease-in-out infinite; }
+
+/* ---------- toast + burst ---------- */
+.gb-toast { position: fixed; left: 14px; right: 14px; top: calc(max(14px, env(safe-area-inset-top)) + 190px); z-index: 95; padding: 12px 14px; border-radius: 14px; font-size: 13px; font-weight: 700; box-shadow: 0 10px 26px #0008; }
+.gb-toast.ok { background: linear-gradient(110deg, var(--gb-gold), #ffe58a); color: #241800; }
+.gb-toast.bad { background: #efad93; color: #132019; }
+.gb-toast-map { top: 170px; }
+.gb-burst { position: fixed; z-index: 96; width: 0; height: 0; pointer-events: none; }
+.gb-burst i { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--gb-gold); box-shadow: 0 0 10px var(--gb-glow), 0 0 3px #fff; animation: gb-shoot 1s cubic-bezier(.2, .7, .3, 1) forwards; }
+.gb-burst b { position: absolute; left: -12px; top: -12px; font-size: 24px; animation: gb-coin-fly 1.4s cubic-bezier(.2, .7, .3, 1) forwards; }
+.gb-burst strong { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); font: 800 34px 'DM Mono', monospace; color: var(--gb-gold); text-shadow: 0 0 18px var(--gb-glow), 0 3px 0 var(--gb-deep); animation: gb-float 1.6s ease-out forwards; white-space: nowrap; }
+
+/* ---------- AR gem ---------- */
+.gb-ar-gem { position: absolute; transform: translate(-50%, -50%); z-index: 150; background: transparent; border: 0; padding: 0; animation: ar-bob 2s ease-in-out infinite; transition: left .08s linear, width .4s, height .4s; -webkit-tap-highlight-color: transparent; }
+.gb-ar-glow { position: absolute; inset: -55%; border-radius: 50%; background: radial-gradient(closest-side, var(--gb-glow), transparent 70%); animation: gb-glow 1.4s ease-in-out infinite; pointer-events: none; }
+.gb-ar-core { position: absolute; inset: 12%; display: grid; place-items: center; transform: rotate(45deg); border-radius: 20%; color: #3a2600; font: 900 26px 'DM Mono', monospace;
+  background: linear-gradient(135deg, #fffbe0 0%, var(--gb-gold) 40%, var(--gb-gold2) 70%, var(--gb-deep) 100%);
+  border: 2px solid #fff3b0; box-shadow: 0 0 28px var(--gb-glow), inset -6px -6px 14px rgba(0, 0, 0, .25), inset 6px 6px 12px rgba(255, 255, 255, .7); }
+.gb-ar-core > * { transform: rotate(-45deg); }
+.gb-ar-gem.in-range .gb-ar-core { animation: gb-pulse-btn .9s ease-in-out infinite; }
+.gb-ar-label { position: absolute; left: 50%; top: 104%; transform: translateX(-50%); display: grid; gap: 2px; padding: 6px 10px; border-radius: 12px; background: #1b1404e8; border: 1px solid #ffd23faa; white-space: nowrap; text-align: center; }
+.gb-ar-label b { font: 700 11px 'DM Mono', monospace; color: var(--gb-gold); }
+.gb-ar-label small { font-size: 11px; color: #f3e3b0; }
+.gb-ar-chip { position: fixed; left: 12px; top: calc(max(14px, env(safe-area-inset-top)) + 148px); z-index: 6; padding: 7px 11px; border-radius: 999px; background: #1b1404e8; border: 1px solid #ffd23faa; color: var(--gb-gold); font: 700 11px 'DM Mono', monospace; box-shadow: 0 0 14px #ffb70344; }
+.gb-ar-chip.claimed { color: #e8dcae; border-color: #ffd23f44; box-shadow: none; }
+
+/* AR list row */
+.ar-row.gb-ar-row { border-color: #ffd23faa !important; background: linear-gradient(110deg, #2a1f05e6, #3d2a06e6) !important; }
+.ar-row.gb-ar-row b { color: var(--gb-gold); }
+.ar-row.gb-ar-row.claimed { opacity: .75; }
+.ar-row.gb-ar-row .ar-row-act { color: var(--gb-gold); }
+.gb-ar-row-gem { flex-shrink: 0; width: 26px; height: 26px; display: grid; place-items: center; transform: rotate(45deg); border-radius: 6px; font: 900 13px 'DM Mono', monospace; color: #3a2600;
+  background: linear-gradient(135deg, #fffbe0, var(--gb-gold) 45%, var(--gb-deep)); box-shadow: 0 0 10px var(--gb-glow); }
+
+@keyframes gb-sheen { 0% { background-position: 100% 0; } 100% { background-position: -120% 0; } }
+@keyframes gb-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes gb-ring { 0% { transform: scale(.9); opacity: .9; } 100% { transform: scale(2.4); opacity: 0; } }
+@keyframes gb-glow { 0%, 100% { opacity: .6; transform: scale(.95); } 50% { opacity: 1; transform: scale(1.08); } }
+@keyframes gb-pulse-btn { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@keyframes gb-shoot { 0% { transform: rotate(var(--a)) translateX(0) scale(1); opacity: 1; } 100% { transform: rotate(var(--a)) translateX(var(--d, 90px)) scale(.3); opacity: 0; } }
+@keyframes gb-coin-fly { 0% { transform: rotate(var(--a)) translateX(0); opacity: 1; } 100% { transform: rotate(var(--a)) translateX(120px) rotate(360deg); opacity: 0; } }
+@keyframes gb-float { 0% { transform: translate(-50%, -50%) scale(.6); opacity: 0; } 20% { transform: translate(-50%, -70%) scale(1.15); opacity: 1; } 100% { transform: translate(-50%, -160%) scale(1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .gb-banner, .gb-banner-coin, .gb-marker-coin, .gb-marker-ring, .gb-ar-gem, .gb-ar-glow, .gb-card-btn.claim { animation: none !important; } }

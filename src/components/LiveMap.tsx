@@ -9,6 +9,7 @@ import { unlockAudio } from '@/lib/sfx';
 import LandMeter, { LandChip } from '@/components/LandMeter';
 import { fetchLandStats, type LandStats } from '@/lib/landStats';
 import ARDrops, { requestOrientationPermission, type ARFix, type CollectResult } from '@/components/ARDrops';
+import { GoldenBountyMapLayer } from '@/components/GoldenBounty';
 
 const CELL = 0.0005; // ~55 m grid
 const PLOT_PRICE = 500;
@@ -336,7 +337,9 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
 
       {landOpen && <LandMeter stats={land} onClose={() => setLandOpen(false)} onRefresh={refreshLand} />}
 
-      {ar && <ARDrops orientation={ar} onClose={() => setAr(null)} onCollect={(f) => runCheckIn(f)} />}
+      <GoldenBountyMapLayer mapRef={mapRef} fix={fix} onWalletUpdate={onWalletUpdate} />
+
+      {ar && <ARDrops orientation={ar} onClose={() => setAr(null)} onCollect={(f) => runCheckIn(f)} onBountyWin={onWalletUpdate} />}
 
       {toast && (
         <div onClick={() => setToast(null)} style={{ position: 'absolute', left: 14, right: 14, top: 70, zIndex: 4, padding: '12px 14px', borderRadius: 14, background: toast.ok ? '#b9f17b' : '#efad93', color: '#132019', fontSize: 13, fontWeight: 600 }}>{toast.text}</div>
