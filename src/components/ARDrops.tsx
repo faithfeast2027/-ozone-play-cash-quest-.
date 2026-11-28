@@ -8,6 +8,7 @@ import '@/ar-drops.css';
 import ARCompanions from '@/components/ARCompanions';
 import BuddyBoundary from '@/components/BuddyBoundary';
 import { ARBountyGem, ARBountyRow } from '@/components/GoldenBounty';
+import { NightRaidAR } from '@/components/NightHunt';
 
 // Pokémon-Go style "AR" view for Live Map sponsored spark drops.
 // No WebXR: rear camera via getUserMedia + compass (DeviceOrientation) + GPS (watchPosition),
@@ -374,6 +375,8 @@ export default function ARDrops({ onClose, onCollect, orientation, onBountyWin }
           <div className="ar-reticle" />
         </div>
       )}
+
+      <NightRaidAR fix={fix} heading={heading} compassOn={compassOn} horizonPct={50 + horizon * 100} />
 
       {/* status / fallbacks */}
       {geo !== 'on' && (
