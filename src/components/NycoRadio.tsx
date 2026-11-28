@@ -275,6 +275,12 @@ export default function NycoRadio({ playerId, isAdmin = false, signedIn, onWalle
         <button className="nr-party-pill" onClick={() => setRadioUi({ open: true })}><span className="nr-live-dot" /> 🎧 Listen party live · +{party!.reward}</button>
       )}
 
+      {suno && (
+        <div style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: ui.open ? 'auto' : 'calc(env(safe-area-inset-bottom, 0px) + 84px)', top: ui.open ? 'calc(env(safe-area-inset-top, 0px) + 8px)' : 'auto', width: 'min(380px, 94vw)', zIndex: 1000, background: '#140a17', border: '1px solid rgba(255,60,172,.45)', borderRadius: 14, boxShadow: '0 10px 40px #000a', padding: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, padding: '0 4px 4px' }}><b>🎵 ORICHARD$ · {ORICHARDS.find((t) => t.id === suno)?.title || 'Suno'}</b><button aria-label="Stop Suno song" onClick={() => setSuno(null)} style={{ background: 'transparent', border: 0, color: 'inherit', padding: 4 }}><X size={16} /></button></div>
+          <iframe title="ORICHARD$ on Suno" src={`https://suno.com/embed/${suno}`} style={{ width: '100%', height: 150, border: 0, borderRadius: 10, background: '#0b0f14' }} allow="autoplay; encrypted-media" />
+        </div>
+      )}
       {ui.open && (
         <div className="nr-backdrop" onClick={() => setRadioUi({ open: false })}>
           <div className="nr-sheet" role="dialog" aria-label="Nycodizzyyy Radio" onClick={(e) => e.stopPropagation()}>
@@ -314,7 +320,6 @@ export default function NycoRadio({ playerId, isAdmin = false, signedIn, onWalle
 
               <div className="nr-progress nr-suno">
                 <div className="nr-progress-top"><Radio size={14} /><span><b>ORICHARD$ on Suno</b> · {ORICHARDS.length} songs</span><a className="nr-steps" href={ORICHARDS_PROFILE} target="_blank" rel="noopener noreferrer">Profile <ExternalLink size={11} /></a></div>
-                {suno && <iframe key={suno} title="ORICHARD$ on Suno" src={`https://suno.com/embed/${suno}`} style={{ width: '100%', height: 240, border: 0, borderRadius: 12, marginTop: 8, background: '#0b0f14' }} allow="autoplay; encrypted-media" />}
                 <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0', display: 'grid', gap: 6 }}>
                   {(sunoAll ? ORICHARDS : ORICHARDS.slice(0, 12)).map((t) => (
                     <li key={t.id}><button onClick={() => { try { playerRef.current?.pauseVideo?.(); } catch { /* ignore */ } setSuno(t.id); }} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', background: suno === t.id ? 'rgba(255,60,172,.16)' : 'rgba(255,255,255,.04)', border: '1px solid rgba(255,60,172,.25)', borderRadius: 10, padding: 6, color: 'inherit', textAlign: 'left' }}>
