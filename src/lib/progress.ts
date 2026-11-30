@@ -10,7 +10,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   temple: 'Temple Mario Run',
   floppy: 'Floppy Angry Bird',
   nyc: 'NYC Star Crush',
-  mancala: 'Mancala Island',
+  mancala: 'Ozone Hoops',
   drunk: 'Odizzyyy Boosy Juicy',
   livemap: 'Live Map',
 };
@@ -49,7 +49,7 @@ const QUEST_POOL: QuestDef[] = [
   { id: 'temple_score', title: 'Temple Dash', detail: 'Score 300 in Temple Mario Run', total: 300, reward: 60, icon: 'coins', game: 'temple', measure: (s) => s.best.temple ?? 0 },
   { id: 'temple_play', title: 'Ruin Runner', detail: 'Finish 2 Temple Mario Runs', total: 2, reward: 40, icon: 'coins', game: 'temple', measure: (s) => s.plays.temple ?? 0 },
   { id: 'floppy_score', title: 'High Flyer', detail: 'Score 90 in Floppy Angry Bird', total: 90, reward: 60, icon: 'bird', game: 'floppy', measure: (s) => s.best.floppy ?? 0 },
-  { id: 'mancala_win', title: 'Tide Turner', detail: 'Win a Mancala Island match', total: 1, reward: 100, icon: 'shell', game: 'mancala', measure: (s) => s.wins.mancala ?? 0 },
+  { id: 'mancala_win', title: 'Call Your Shot', detail: 'Beat Ozone at HORSE in Ozone Hoops', total: 1, reward: 100, icon: 'shell', game: 'mancala', measure: (s) => s.wins.mancala ?? 0 },
   { id: 'drop_collect', title: 'First Signal', detail: 'Collect a drop on the Live Map', total: 1, reward: 80, icon: 'map', game: 'livemap', measure: (s) => s.plays.livemap ?? 0 },
   { id: 'variety3', title: 'Arcade Hopper', detail: 'Play 3 different games', total: 3, reward: 70, icon: 'compass', game: 'any', measure: (s) => distinctGames(s) },
   { id: 'variety5', title: 'Full Circuit', detail: 'Play 5 different games', total: 5, reward: 110, icon: 'flame', game: 'any', measure: (s) => distinctGames(s) },

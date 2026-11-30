@@ -1,0 +1,12 @@
+.arc-hoops { --accent: #ff8a3d; --accent2: #ffd34d; }
+.hoops-letters { display: inline-flex; align-items: center; gap: 3px; padding: 4px 9px; border-radius: 999px; background: rgba(255,255,255,.07); font: 800 12px var(--rounded, system-ui); }
+.hoops-letters b { margin-right: 4px; font-weight: 800; opacity: .8; }
+.hoops-letters i { font-style: normal; width: 17px; text-align: center; opacity: .28; }
+.hoops-letters i.on { opacity: 1; color: #ff6b8a; text-shadow: 0 0 10px rgba(255,107,138,.7); }
+.hoops-letters.ai i.on { color: #8bd1ff; text-shadow: 0 0 10px rgba(139,209,255,.7); }
+.hoops-banner { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); max-width: 92%; padding: 7px 14px; border-radius: 999px; background: rgba(20,6,22,.78); border: 1px solid rgba(255,143,189,.45); color: #fff; font: 800 13px var(--rounded, system-ui); text-align: center; pointer-events: none; animation: hoops-in .35s ease-out both; z-index: 3; }
+@keyframes hoops-in { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.hoops-modes, .hoops-spots { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.hoops-modes button, .hoops-spots button { padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: #fff; font: 800 12px var(--rounded, system-ui); }
+.hoops-modes button.on, .hoops-spots button.on { background: linear-gradient(90deg, #ff8a3d, #ffd34d); color: #2a1200; border-color: transparent; }
+.hoops-spots button { padding: 6px 10px; font-size: 11px; }

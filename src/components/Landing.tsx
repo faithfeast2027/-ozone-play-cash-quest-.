@@ -15,7 +15,7 @@ import {
   Map as MapIcon,
   MapPin,
   ScanLine,
-  Shell,
+  Dribbble,
   ShieldCheck,
   Sparkles,
   Star,
@@ -35,7 +35,7 @@ const GAMES = [
   { name: 'Spark Run', note: 'Arcade runner', icon: Gamepad2 },
   { name: 'NYC Star Crush', note: 'Manhattan star shooter', icon: Star },
   { name: 'Quantum Reflex', note: 'Timing and reflexes', icon: Zap },
-  { name: 'Mancala Island', note: 'Shell-sowing strategy vs AI', icon: Shell },
+  { name: 'Ozone Hoops', note: 'HORSE vs Ozone + 60s shootout', icon: Dribbble },
   { name: 'Floppy Angry Bird', note: 'Flappy-style flight', icon: Bird },
 ];
 
