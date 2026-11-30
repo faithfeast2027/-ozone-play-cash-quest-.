@@ -94,8 +94,8 @@ export default function OzoneHoops({ character, onClose, onWalletUpdate }: Props
     const fire = (owner: Who, powErr: number, angErr: number, s: Spot) => {
       const g = geo();
       const diff = spotDifficulty(s);
-      const powTol = 0.085 - diff * 0.03;
-      const angTol = 0.12 - diff * 0.03;
+      const powTol = 0.14 - diff * 0.04;
+      const angTol = 0.2 - diff * 0.05;
       const make = Math.abs(powErr) <= powTol && Math.abs(angErr) <= angTol;
       const swish = make && Math.abs(powErr) <= powTol * 0.45 && Math.abs(angErr) <= angTol * 0.45;
       let miss: Shot['miss'] = null;
@@ -120,7 +120,7 @@ export default function OzoneHoops({ character, onClose, onWalletUpdate }: Props
       const diff = spotDifficulty(s);
       const chance = clamp(0.84 - diff * 0.34 + bonus, 0.35, 0.92);
       const make = Math.random() < chance;
-      const powTol = 0.085 - diff * 0.03; const angTol = 0.12 - diff * 0.03;
+      const powTol = 0.14 - diff * 0.04; const angTol = 0.2 - diff * 0.05;
       const sign = () => (Math.random() < 0.5 ? -1 : 1);
       let pe = (Math.random() - 0.5) * powTol * 1.2; let ae = (Math.random() - 0.5) * angTol * 1.2;
       if (!make) { if (Math.random() < 0.6) pe = sign() * powTol * (1.2 + Math.random() * 0.8); else ae = sign() * angTol * (1.2 + Math.random() * 0.8); }
@@ -235,7 +235,7 @@ export default function OzoneHoops({ character, onClose, onWalletUpdate }: Props
       const dx = d.x - d.x0; const dy = d.y - d.y0;
       if (dy > -24 || !canShoot || shot) return;
       const g = geo(); const s = spotRef.current;
-      const power = clamp(Math.hypot(dx, dy) / (g.h * 0.55), 0, 1.2);
+      const power = clamp(Math.hypot(dx, dy) / (g.h * 0.45), 0, 1.2);
       const need = Math.atan2(g.hoopX - g.sx(s), g.sy(s) - g.rimY);
       const ang = Math.atan2(dx, -dy);
       if (mode === 'horse') setPick(false);
@@ -368,14 +368,29 @@ export default function OzoneHoops({ character, onClose, onWalletUpdate }: Props
       ctx.strokeStyle = '#ff5a1f'; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.ellipse(g.hoopX, g.rimY, g.rimR, g.rimR * 0.28, 0, 0, Math.PI); ctx.stroke();
 
-      // aim + power meter while dragging
+      // aim guide + power meter while dragging
       if (drag) {
-        const dx = drag.x - drag.x0; const dy = drag.y - drag.y0; const p = clamp(Math.hypot(dx, dy) / (h * 0.55), 0, 1.2);
-        ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.setLineDash([6, 6]); ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax + dx * 0.6, ay + dy * 0.6); ctx.stroke(); ctx.setLineDash([]);
-        const mh = h * 0.34; const mx = w - 22; const my = h * 0.42;
-        ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(mx - 6, my, 12, mh);
-        ctx.fillStyle = p > 1 ? '#ff6b6b' : '#ffd34d'; ctx.fillRect(mx - 6, my + mh * (1 - Math.min(1, p)), 12, mh * Math.min(1, p));
+        const dx = drag.x - drag.x0; const dy = drag.y - drag.y0; const p = clamp(Math.hypot(dx, dy) / (h * 0.45), 0, 1.2);
+        const diff = spotDifficulty(s); const powTol = 0.14 - diff * 0.04; const angTol = 0.2 - diff * 0.05;
+        const need = Math.atan2(g.hoopX - ax, ay + 22 - g.rimY); const ang = dy < 0 ? Math.atan2(dx, -dy) : need;
+        const pe = p - s.power; const ae = ang - need;
+        const good = Math.abs(pe) <= powTol && Math.abs(ae) <= angTol;
+        const tx = g.hoopX + clamp(ae * 140, -g.rimR * 2.4, g.rimR * 2.4);
+        const ty = g.rimY + clamp(-pe * 160, -g.rimR * 2.2, g.rimR * 1.6);
+        const arc = h * (0.2 + 0.18 * (ay - ty) / h);
+        ctx.fillStyle = good ? '#7dffa8' : 'rgba(255,255,255,.8)';
+        if (good) { ctx.shadowColor = '#7dffa8'; ctx.shadowBlur = 10; }
+        for (let k = 1; k <= 18; k++) { const t = k / 18; const x = lerp(ax, tx, t); const y = lerp(ay, ty, t) - Math.sin(Math.PI * t) * arc; ctx.beginPath(); ctx.arc(x, y, 4.2 - t * 1.6, 0, Math.PI * 2); ctx.fill(); }
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = good ? '#7dffa8' : 'rgba(255,255,255,.7)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(tx, ty, 9, 0, Math.PI * 2); ctx.stroke();
+        const mh = h * 0.4; const mx = w - 24; const my = h * 0.38;
+        ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(mx - 8, my, 16, mh);
+        const zLo = clamp(s.power - powTol, 0, 1); const zHi = clamp(s.power + powTol, 0, 1);
+        ctx.fillStyle = 'rgba(125,255,168,.35)'; ctx.fillRect(mx - 8, my + mh * (1 - zHi), 16, mh * (zHi - zLo));
+        ctx.fillStyle = good ? '#7dffa8' : p > zHi ? '#ff6b6b' : '#ffd34d';
+        ctx.fillRect(mx - 8, my + mh * (1 - Math.min(1, p)), 16, Math.max(3, mh * Math.min(1, p)) * 0 + 4);
+        ctx.fillRect(mx - 4, my + mh * (1 - Math.min(1, p)), 8, mh * Math.min(1, p));
       }
 
       parts.draw(ctx); pops.draw(ctx);
@@ -417,8 +432,8 @@ export default function OzoneHoops({ character, onClose, onWalletUpdate }: Props
       mode={phase === 'playing' ? (mode === 'horse' ? 'HORSE' : 'SHOOTOUT') : undefined}
       icon={<Dribbble size={20} />} phase={phase} best={mode === 'shootout' ? best : 0} result={result}
       howTo={mode === 'horse'
-        ? 'Swipe up from your player to shoot. Longer swipe = more power, aim at the rim. Make your called shot and Ozone has to match it or take a letter. First to spell HORSE loses.'
-        : 'Swipe up to shoot from each spot. 2s and 3s, +1 for a swish, and 3 in a row puts you on fire for double points. 60 seconds.'}
+        ? 'Drag up from anywhere to aim. The dotted arc turns green when it\'s going in, then let go. Make your called shot and Ozone has to match it or take a letter. First to spell HORSE loses.'
+        : 'Drag up to aim (green arc = bucket), let go to shoot. 2s and 3s, +1 for a swish, and 3 in a row puts you on fire for double points. 60 seconds.'}
       hud={hudNode} controls={controls}
       onStart={start} onRestart={start} onClose={onClose}
       startLabel={mode === 'horse' ? 'Play HORSE' : 'Start shootout'}
