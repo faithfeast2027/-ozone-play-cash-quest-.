@@ -10,3 +10,5 @@
 .hoops-modes button, .hoops-spots button { padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: #fff; font: 800 12px var(--rounded, system-ui); }
 .hoops-modes button.on, .hoops-spots button.on { background: linear-gradient(90deg, #ff8a3d, #ffd34d); color: #2a1200; border-color: transparent; }
 .hoops-spots button { padding: 6px 10px; font-size: 11px; }
+.hoops-ctrl { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.hoops-spots button:disabled { opacity: .4; }

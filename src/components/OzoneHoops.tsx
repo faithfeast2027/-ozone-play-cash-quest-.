@@ -9,7 +9,7 @@ import { reportGameResult } from '@/lib/progress';
 import '@/hoops.css';
 
 type Props = { character: Character; onClose: () => void; onWalletUpdate?: () => void };
-type Mode = 'horse' | 'shootout';
+type Mode = 'levels' | 'horse' | 'shootout';
 type Who = 'you' | 'ai';
 
 type Spot = { id: string; name: string; x: number; y: number; power: number; pts: number };
@@ -27,10 +27,30 @@ const SPOTS: Spot[] = [
 const WORD = 'HORSE';
 const SHOOTOUT_SECS = 60;
 const BEST_KEY = 'ozone_hoops_best';
+const LEVEL_KEY = 'ozone_hoops_level';
+// Levels: easy to hard. tol = make-window multiplier, guide 2 = full green arc, 1 = short arc, 0 = none.
+// move = how far the hoop slides (fraction of width), speed = how fast.
+type Level = { shots: number; need: number; tol: number; guide: 0 | 1 | 2; move: number; speed: number; pool: string[] };
+const LEVELS: Level[] = [
+  { shots: 8, need: 4, tol: 1.5, guide: 2, move: 0, speed: 0, pool: ['lb', 'rb', 'ft'] },
+  { shots: 8, need: 5, tol: 1.35, guide: 2, move: 0, speed: 0, pool: ['lb', 'rb', 'ft'] },
+  { shots: 8, need: 5, tol: 1.3, guide: 2, move: 0.12, speed: 0.7, pool: ['lb', 'rb', 'ft'] },
+  { shots: 10, need: 6, tol: 1.2, guide: 2, move: 0, speed: 0, pool: ['ft', 'lc', 'rc', 'lb', 'rb'] },
+  { shots: 10, need: 6, tol: 1.15, guide: 2, move: 0.16, speed: 0.9, pool: ['ft', 'lc', 'rc', 'lb', 'rb'] },
+  { shots: 10, need: 6, tol: 1.05, guide: 1, move: 0, speed: 0, pool: ['ft', 'lc', 'rc', 'lw', 'rw'] },
+  { shots: 10, need: 6, tol: 1.05, guide: 1, move: 0.18, speed: 1.1, pool: ['ft', 'lc', 'rc', 'lw', 'rw'] },
+  { shots: 12, need: 7, tol: 1.0, guide: 1, move: 0, speed: 0, pool: ['lc', 'lw', 'top', 'rw', 'rc'] },
+  { shots: 12, need: 7, tol: 1.0, guide: 1, move: 0.22, speed: 1.3, pool: ['lc', 'lw', 'top', 'rw', 'rc', 'ft'] },
+  { shots: 12, need: 7, tol: 0.95, guide: 0, move: 0, speed: 0, pool: ['lc', 'lw', 'top', 'rw', 'rc'] },
+  { shots: 12, need: 7, tol: 0.95, guide: 0, move: 0.24, speed: 1.5, pool: ['lc', 'lw', 'top', 'rw', 'rc'] },
+  { shots: 12, need: 8, tol: 0.9, guide: 0, move: 0.28, speed: 1.8, pool: ['lc', 'lw', 'top', 'rw', 'rc'] },
+];
+const STATIC_LEVEL: Level = { shots: 0, need: 0, tol: 1, guide: 2, move: 0, speed: 0, pool: [] };
+const levelSparks = (n: number) => 15 + n * 10;
 
 type Shot = {
   owner: Who; fx: number; fy: number; tx: number; ty: number; t: number; dur: number;
-  make: boolean; swish: boolean; miss: 'short' | 'long' | 'left' | 'right' | null;
+  powErr: number; powTol: number; xTol: number; make: boolean; swish: boolean; miss: 'short' | 'long' | 'left' | 'right' | null;
   stage: 'fly' | 'drop' | 'bounce'; st: number; bx: number; by: number; bvx: number; bvy: number;
 };
 
@@ -38,11 +58,14 @@ const spotDifficulty = (s: Spot) => clamp((s.power - 0.36) / 0.42, 0, 1); // 0 e
 
 export default function OzoneHoops({ character, onClose, onWalletUpdate }: Props) {
   const [phase, setPhase] = useState<Phase>('ready');
-  const [mode, setMode] = useState<Mode>('horse');
+  const [mode, setMode] = useState<Mode>('levels');
+  const [maxLevel, setMaxLevel] = useState(() => clamp(parseInt(localStorage.getItem(LEVEL_KEY) || '1', 10) || 1, 1, LEVELS.length));
+  const [level, setLevel] = useState(maxLevel);
+  const [cleared, setCleared] = useState(false);
   const [result, setResult] = useState<RunResult | null>(null);
   const [runId, setRunId] = useState(0);
   const [best, setBest] = useState(() => parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0);
-  const [hud, setHud] = useState({ you: 0, ai: 0, score: 0, time: SHOOTOUT_SECS, streak: 0 });
+  const [hud, setHud] = useState({ you: 0, ai: 0, score: 0, time: SHOOTOUT_SECS, streak: 0, made: 0, left: 0 });
   const [banner, setBanner] = useState('');
   const [spotId, setSpotId] = useState('ft');
   const [canPick, setCanPick] = useState(false);
@@ -77,40 +100,35 @@ export default function OzoneHoops({ character, onClose, onWalletUpdate }: Props
     const letters = { you: 0, ai: 0 };
     let setter: Who = 'you'; let matching = false; let makes = 0; let attempts = 0;
     // Shootout
+    const lv: Level = mode === 'levels' ? LEVELS[level - 1] : STATIC_LEVEL;
+    let lvMade = 0; let lvLeft = lv.shots;
+    const hoopOff = (t: number) => (lv.move ? Math.sin(t * lv.speed * 1.6) * lv.move : 0);
     let score = 0; let streak = 0; let clock = SHOOTOUT_SECS; let rack = 0; let swishes = 0; let shootMakes = 0;
 
     const geo = () => {
       const { w, h } = stage;
-      const hoopX = w / 2; const rimY = h * 0.22; const rimR = Math.min(w * 0.085, 34);
+      const hoopX = w / 2 + hoopOff(time) * w; const rimY = h * 0.22; const rimR = Math.min(w * 0.085, 34);
       const courtTop = h * 0.3; const courtBot = h * 0.98;
       const sx = (s: Spot) => lerp(w * 0.06, w * 0.94, s.x);
       const sy = (s: Spot) => lerp(courtTop, courtBot, s.y);
-      return { w, h, hoopX, rimY, rimR, courtTop, courtBot, sx, sy };
+      const hoopAt = (t: number) => w / 2 + hoopOff(t) * w;
+      return { w, h, hoopX, rimY, rimR, courtTop, courtBot, sx, sy, hoopAt };
     };
 
     const setPick = (v: boolean) => { pickRef.current = v; setCanPick(v); };
-    const pushHud = () => setHud({ you: letters.you, ai: letters.ai, score, time: Math.ceil(clock), streak });
+    const pushHud = () => setHud({ you: letters.you, ai: letters.ai, score, time: Math.ceil(clock), streak, made: lvMade, left: lvLeft });
 
-    const fire = (owner: Who, powErr: number, angErr: number, s: Spot) => {
+    const tols = (sp: Spot) => { const diff = spotDifficulty(sp); return { powTol: (0.14 - diff * 0.04) * lv.tol, angTol: (0.2 - diff * 0.05) * lv.tol }; };
+    // aim error is measured against the hoop where it is now; make/miss is decided when the ball arrives
+    const fire = (owner: Who, powErr: number, angErr: number, sp: Spot) => {
       const g = geo();
-      const diff = spotDifficulty(s);
-      const powTol = 0.14 - diff * 0.04;
-      const angTol = 0.2 - diff * 0.05;
-      const make = Math.abs(powErr) <= powTol && Math.abs(angErr) <= angTol;
-      const swish = make && Math.abs(powErr) <= powTol * 0.45 && Math.abs(angErr) <= angTol * 0.45;
-      let miss: Shot['miss'] = null;
-      if (!make) {
-        const pn = Math.abs(powErr) / powTol; const an = Math.abs(angErr) / angTol;
-        miss = pn >= an ? (powErr < 0 ? 'short' : 'long') : (angErr < 0 ? 'left' : 'right');
-      }
-      const fx = g.sx(s); const fy = g.sy(s) - 26;
-      let tx = g.hoopX + clamp(angErr * 140, -g.rimR * 2.4, g.rimR * 2.4) * (make ? 0.25 : 1);
-      let ty = g.rimY + clamp(-powErr * 160, -g.rimR * 2.2, g.rimR * 1.6) * (make ? 0.15 : 1);
-      if (miss === 'short') ty = g.rimY + g.rimR * 0.35;
-      if (miss === 'long') ty = g.rimY - g.rimR * 0.55;
-      if (make) { tx = g.hoopX + (tx - g.hoopX) * 0.4; ty = g.rimY - 2; }
-      const dur = 0.75 + s.power * 0.35;
-      shot = { owner, fx, fy, tx, ty, t: 0, dur, make, swish, miss, stage: 'fly', st: 0, bx: 0, by: 0, bvx: 0, bvy: 0 };
+      const { powTol, angTol } = tols(sp);
+      const fx = g.sx(sp); const fy = g.sy(sp) - 26;
+      const tx = g.hoopX + clamp(angErr * 140, -g.rimR * 2.6, g.rimR * 2.6);
+      let ty = g.rimY + clamp(-powErr * 160, -g.rimR * 2.2, g.rimR * 1.6);
+      if (Math.abs(powErr) <= powTol) ty = g.rimY - 2;
+      const dur = 0.75 + sp.power * 0.35;
+      shot = { owner, fx, fy, tx, ty, t: 0, dur, powErr, powTol, xTol: angTol * 140, make: false, swish: false, miss: null, stage: 'fly', st: 0, bx: 0, by: 0, bvx: 0, bvy: 0 };
       sfx.shoot?.(); haptic(10);
       canShoot = false; setPick(false);
     };
@@ -120,7 +138,7 @@ export default function OzoneHoops({ character, onClose, onWalletUpdate }: Props
       const diff = spotDifficulty(s);
       const chance = clamp(0.84 - diff * 0.34 + bonus, 0.35, 0.92);
       const make = Math.random() < chance;
-      const powTol = 0.14 - diff * 0.04; const angTol = 0.2 - diff * 0.05;
+      const { powTol, angTol } = tols(s);
       const sign = () => (Math.random() < 0.5 ? -1 : 1);
       let pe = (Math.random() - 0.5) * powTol * 1.2; let ae = (Math.random() - 0.5) * angTol * 1.2;
       if (!make) { if (Math.random() < 0.6) pe = sign() * powTol * (1.2 + Math.random() * 0.8); else ae = sign() * angTol * (1.2 + Math.random() * 0.8); }
@@ -135,7 +153,18 @@ export default function OzoneHoops({ character, onClose, onWalletUpdate }: Props
     const finish = () => {
       if (done) return; done = true; canShoot = false; setPick(false);
       let sparks = 0; let won = false; let finalScore = 0; let headline = ''; let sub = '';
-      if (mode === 'horse') {
+      if (mode === 'levels') {
+        won = lvMade >= lv.need; finalScore = lvMade;
+        sparks = won ? levelSparks(level) : 0;
+        headline = won ? (level >= LEVELS.length ? 'All levels cleared!' : `Level ${level} cleared`) : `Level ${level} failed`;
+        sub = `${lvMade}/${lv.shots} makes · needed ${lv.need}`;
+        if (won) {
+          const next = Math.min(LEVELS.length, level + 1);
+          if (next > (parseInt(localStorage.getItem(LEVEL_KEY) || '1', 10) || 1)) { localStorage.setItem(LEVEL_KEY, String(next)); setMaxLevel(next); }
+          setLevel(next);
+        }
+        setCleared(won);
+      } else if (mode === 'horse') {
         won = letters.ai >= WORD.length;
         finalScore = makes;
         sparks = won ? 120 + (WORD.length - letters.you) * 10 : 15 + letters.ai * 5;
@@ -157,7 +186,7 @@ export default function OzoneHoops({ character, onClose, onWalletUpdate }: Props
           .then(() => { fetchWallet(playerId.current).then(() => onWalletUpdate?.()); })
           .catch(() => {});
       }
-      const rep = reportGameResult('mancala', finalScore, won);
+      const rep = reportGameResult('mancala', finalScore, won && mode === 'horse');
       if (won) { sfx.win?.(); haptic([20, 50, 20, 50, 40]); } else sfx.over();
       later(900, () => {
         setResult({ score: finalScore, best: bestScore, isBest, xp: rep.xpGained, sparks, level: rep.level, leveledUp: rep.leveledUp, headline, sub, win: won });
@@ -226,6 +255,24 @@ export default function OzoneHoops({ character, onClose, onWalletUpdate }: Props
       if (clock > 0) later(220, nextRack);
     };
 
+    // ---------- Levels flow ----------
+    const nextLevelShot = () => {
+      const pool = lv.pool.map((id) => SPOTS.find((x) => x.id === id)!).filter(Boolean);
+      const sp = pool[Math.floor(Math.random() * pool.length)];
+      spotRef.current = sp; setSpotId(sp.id); canShoot = true;
+    };
+    const resolveLevel = (sh: Shot) => {
+      const g = geo();
+      lvLeft--;
+      if (sh.make) { lvMade++; pops.add(g.hoopX, g.rimY - 30, sh.swish ? 'SWISH +1' : '+1', '#ffd34d', 22); }
+      pushHud();
+      const needLeft = lv.need - lvMade;
+      if (needLeft <= 0) { finish(); return; }
+      if (needLeft > lvLeft) { setBanner('Not enough shots left'); finish(); return; }
+      setBanner(`${needLeft} more to clear · ${lvLeft} shots left`);
+      later(260, nextLevelShot);
+    };
+
     // ---------- input ----------
     const pos = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     const down = (e: PointerEvent) => { if (!canShoot || shot) return; const p = pos(e); drag = { x0: p.x, y0: p.y, x: p.x, y: p.y }; canvas.setPointerCapture?.(e.pointerId); };
@@ -249,6 +296,7 @@ export default function OzoneHoops({ character, onClose, onWalletUpdate }: Props
     // ---------- start ----------
     letters.you = 0; letters.ai = 0; pushHud();
     if (mode === 'horse') { spotRef.current = SPOTS[5]; setSpotId('ft'); youSetTurn(); }
+    else if (mode === 'levels') { setBanner(`Level ${level}: make ${lv.need} of ${lv.shots}${lv.move ? ' · moving hoop' : ''}`); nextLevelShot(); }
     else { setBanner('Swipe up. 3 in a row = on fire'); nextRack(); }
 
     // ---------- loop ----------
@@ -283,6 +331,14 @@ export default function OzoneHoops({ character, onClose, onWalletUpdate }: Props
           sh.t += dt / sh.dur;
           if (sh.t >= 1) {
             sh.t = 1; sh.st = 0;
+            const xErr = sh.tx - g.hoopX;
+            const powOk = Math.abs(sh.powErr) <= sh.powTol; const xOk = Math.abs(xErr) <= sh.xTol;
+            sh.make = powOk && xOk;
+            sh.swish = sh.make && Math.abs(sh.powErr) <= sh.powTol * 0.45 && Math.abs(xErr) <= sh.xTol * 0.45;
+            if (!sh.make) {
+              const pn = Math.abs(sh.powErr) / sh.powTol; const an = Math.abs(xErr) / sh.xTol;
+              sh.miss = pn >= an ? (sh.powErr < 0 ? 'short' : 'long') : (xErr < 0 ? 'left' : 'right');
+            }
             if (sh.make) {
               sh.stage = 'drop'; netSway = 1;
               parts.burst(g.hoopX, g.rimY + 10, sh.swish ? '#ffd34d' : '#ff8fbd', sh.swish ? 22 : 12, 180);
@@ -300,7 +356,7 @@ export default function OzoneHoops({ character, onClose, onWalletUpdate }: Props
           if (sh.stage === 'bounce') { sh.bvy += 900 * dt; sh.bx += sh.bvx * dt; sh.by += sh.bvy * dt; }
           if (sh.st > (sh.stage === 'drop' ? 0.45 : 0.75)) {
             shot = null;
-            if (mode === 'horse') resolveHorse(sh); else resolveShootout(sh);
+            if (mode === 'horse') resolveHorse(sh); else if (mode === 'levels') resolveLevel(sh); else resolveShootout(sh);
           }
         }
       }
@@ -345,7 +401,7 @@ export default function OzoneHoops({ character, onClose, onWalletUpdate }: Props
       for (let j = 1; j <= 3; j++) { const t = j / 3.4; const rw = lerp(g.rimR, g.rimR * 0.55, t); ctx.beginPath(); ctx.ellipse(g.hoopX + sway * t, g.rimY + netH * t, rw, rw * 0.22, 0, 0, Math.PI * 2); ctx.stroke(); }
 
       // shooter avatar
-      const s = spotRef.current; const showShooter = !(shot && shot.owner === 'ai') && !(mode === 'horse' && setter === 'ai' && !matching && !shot);
+      const s = spotRef.current; const showShooter = mode !== 'horse' || !(shot && shot.owner === 'ai') && !(mode === 'horse' && setter === 'ai' && !matching && !shot);
       const ax = g.sx(s); const ay = g.sy(s) - 22;
       if (mode === 'horse' && !showShooter) {
         ctx.fillStyle = '#8bd1ff'; ctx.shadowColor = '#8bd1ff'; ctx.shadowBlur = 16; ctx.beginPath(); ctx.arc(ax, ay, 20, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
@@ -371,23 +427,25 @@ export default function OzoneHoops({ character, onClose, onWalletUpdate }: Props
       // aim guide + power meter while dragging
       if (drag) {
         const dx = drag.x - drag.x0; const dy = drag.y - drag.y0; const p = clamp(Math.hypot(dx, dy) / (h * 0.45), 0, 1.2);
-        const diff = spotDifficulty(s); const powTol = 0.14 - diff * 0.04; const angTol = 0.2 - diff * 0.05;
+        const { powTol, angTol } = tols(s);
         const need = Math.atan2(g.hoopX - ax, ay + 22 - g.rimY); const ang = dy < 0 ? Math.atan2(dx, -dy) : need;
         const pe = p - s.power; const ae = ang - need;
-        const good = Math.abs(pe) <= powTol && Math.abs(ae) <= angTol;
-        const tx = g.hoopX + clamp(ae * 140, -g.rimR * 2.4, g.rimR * 2.4);
+        const tx = g.hoopX + clamp(ae * 140, -g.rimR * 2.6, g.rimR * 2.6);
+        const arrive = g.hoopAt(time + 0.75 + s.power * 0.35);
+        const good = lv.guide === 2 && Math.abs(pe) <= powTol && Math.abs(tx - arrive) <= angTol * 140;
         const ty = g.rimY + clamp(-pe * 160, -g.rimR * 2.2, g.rimR * 1.6);
         const arc = h * (0.2 + 0.18 * (ay - ty) / h);
         ctx.fillStyle = good ? '#7dffa8' : 'rgba(255,255,255,.8)';
         if (good) { ctx.shadowColor = '#7dffa8'; ctx.shadowBlur = 10; }
-        for (let k = 1; k <= 18; k++) { const t = k / 18; const x = lerp(ax, tx, t); const y = lerp(ay, ty, t) - Math.sin(Math.PI * t) * arc; ctx.beginPath(); ctx.arc(x, y, 4.2 - t * 1.6, 0, Math.PI * 2); ctx.fill(); }
+        const dots = lv.guide === 2 ? 18 : lv.guide === 1 ? 7 : 0;
+        for (let k = 1; k <= dots; k++) { const t = k / 18; const x = lerp(ax, tx, t); const y = lerp(ay, ty, t) - Math.sin(Math.PI * t) * arc; ctx.beginPath(); ctx.arc(x, y, 4.2 - t * 1.6, 0, Math.PI * 2); ctx.fill(); }
         ctx.shadowBlur = 0;
         ctx.strokeStyle = good ? '#7dffa8' : 'rgba(255,255,255,.7)'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(tx, ty, 9, 0, Math.PI * 2); ctx.stroke();
+        if (lv.guide === 2) { ctx.beginPath(); ctx.arc(tx, ty, 9, 0, Math.PI * 2); ctx.stroke(); }
         const mh = h * 0.4; const mx = w - 24; const my = h * 0.38;
         ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(mx - 8, my, 16, mh);
         const zLo = clamp(s.power - powTol, 0, 1); const zHi = clamp(s.power + powTol, 0, 1);
-        ctx.fillStyle = 'rgba(125,255,168,.35)'; ctx.fillRect(mx - 8, my + mh * (1 - zHi), 16, mh * (zHi - zLo));
+        if (lv.guide >= 1) ctx.fillStyle = 'rgba(125,255,168,.35)'; if (lv.guide >= 1) ctx.fillRect(mx - 8, my + mh * (1 - zHi), 16, mh * (zHi - zLo));
         ctx.fillStyle = good ? '#7dffa8' : p > zHi ? '#ff6b6b' : '#ffd34d';
         ctx.fillRect(mx - 8, my + mh * (1 - Math.min(1, p)), 16, Math.max(3, mh * Math.min(1, p)) * 0 + 4);
         ctx.fillRect(mx - 4, my + mh * (1 - Math.min(1, p)), 8, mh * Math.min(1, p));
@@ -409,19 +467,23 @@ export default function OzoneHoops({ character, onClose, onWalletUpdate }: Props
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, runId]);
 
-  const start = () => { setResult(null); setBanner(''); setHud({ you: 0, ai: 0, score: 0, time: SHOOTOUT_SECS, streak: 0 }); setRunId((r) => r + 1); setPhase('playing'); };
+  const start = () => { setResult(null); setCleared(false); setBanner(''); setHud({ you: 0, ai: 0, score: 0, time: SHOOTOUT_SECS, streak: 0, made: 0, left: mode === 'levels' ? LEVELS[level - 1].shots : 0 }); setRunId((r) => r + 1); setPhase('playing'); };
 
   const letterRow = (n: number) => WORD.split('').map((c, i) => <i key={i} className={i < n ? 'on' : ''}>{c}</i>);
 
-  const hudNode = mode === 'horse'
+  const hudNode = mode === 'levels'
+    ? <><span className="hud-chip">Lvl {level}</span><span className="hud-chip">🏀 {hud.made}/{LEVELS[level - 1].need}</span><span className="hud-chip">Shots {hud.left}</span></>
+    : mode === 'horse'
     ? <><span className="hoops-letters"><b>You</b>{letterRow(hud.you)}</span><span className="hoops-letters ai"><b>Ozone</b>{letterRow(hud.ai)}</span></>
     : <><span className="hud-chip">⏱ {hud.time}s</span><span className="hud-chip">🏀 {hud.score}</span>{hud.streak >= 3 && <span className="hud-chip warn">🔥 x2</span>}</>;
 
   const controls = phase !== 'playing'
-    ? <div className="hoops-modes">
+    ? <div className="hoops-ctrl"><div className="hoops-modes">
+        <button className={mode === 'levels' ? 'on' : ''} onClick={() => { setMode('levels'); sfx.tap(); }}>Levels</button>
         <button className={mode === 'horse' ? 'on' : ''} onClick={() => { setMode('horse'); sfx.tap(); }}>HORSE vs Ozone</button>
         <button className={mode === 'shootout' ? 'on' : ''} onClick={() => { setMode('shootout'); sfx.tap(); }}>60s Shootout</button>
       </div>
+      {mode === 'levels' && <div className="hoops-spots">{LEVELS.map((L, i) => <button key={i} disabled={i + 1 > maxLevel} className={i + 1 === level ? 'on' : ''} onClick={() => { setLevel(i + 1); sfx.tap(); }}>{i + 1 > maxLevel ? '🔒' : ''}{i + 1}{L.move ? ' ↔' : ''}</button>)}</div>}</div>
     : mode === 'horse' && canPick
       ? <div className="hoops-spots">{SPOTS.map((s) => <button key={s.id} className={s.id === spotId ? 'on' : ''} onClick={() => chooseSpot(s.id)}>{s.name}</button>)}</div>
       : undefined;
@@ -429,15 +491,18 @@ export default function OzoneHoops({ character, onClose, onWalletUpdate }: Props
   return (
     <GameShell
       theme="hoops" eyebrow={`OZONE COURT / ${character.name.toUpperCase()}`} title="Ozone Hoops"
-      mode={phase === 'playing' ? (mode === 'horse' ? 'HORSE' : 'SHOOTOUT') : undefined}
+      mode={phase === 'playing' ? (mode === 'levels' ? `LEVEL ${level}` : mode === 'horse' ? 'HORSE' : 'SHOOTOUT') : undefined}
       icon={<Dribbble size={20} />} phase={phase} best={mode === 'shootout' ? best : 0} result={result}
-      howTo={mode === 'horse'
+      howTo={mode === 'levels'
+        ? `Level ${level} of ${LEVELS.length}: make ${LEVELS[level - 1].need} of ${LEVELS[level - 1].shots}.${LEVELS[level - 1].move ? ' The hoop moves, so lead it.' : ''} Drag up to aim, let go to shoot. Levels start easy and the aim guide fades as you climb.`
+        : mode === 'horse'
         ? 'Drag up from anywhere to aim. The dotted arc turns green when it\'s going in, then let go. Make your called shot and Ozone has to match it or take a letter. First to spell HORSE loses.'
         : 'Drag up to aim (green arc = bucket), let go to shoot. 2s and 3s, +1 for a swish, and 3 in a row puts you on fire for double points. 60 seconds.'}
       hud={hudNode} controls={controls}
       onStart={start} onRestart={start} onClose={onClose}
-      startLabel={mode === 'horse' ? 'Play HORSE' : 'Start shootout'}
-      footnote="Win HORSE for up to 170 sparks. Shootout pays 3 sparks a point."
+      startLabel={mode === 'levels' ? `Play level ${level}` : mode === 'horse' ? 'Play HORSE' : 'Start shootout'}
+      againLabel={mode === 'levels' ? (cleared ? `Play level ${level}` : 'Retry level') : 'Play again'}
+      footnote={mode === 'levels' ? `Clear level ${level} for ${levelSparks(level)} sparks.` : mode === 'horse' ? 'Win HORSE for up to 170 sparks.' : 'Shootout pays 3 sparks a point.'}
     >
       <canvas ref={canvasRef} className="arcade-canvas hoops-canvas" />
       {phase === 'playing' && banner && <div className="hoops-banner" key={banner}>{banner}</div>}
