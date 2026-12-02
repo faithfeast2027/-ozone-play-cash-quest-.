@@ -100,7 +100,7 @@ BEGIN
 END;
 $function$;
 
--- Referral cash: inviter gets 50 cashable sparks when the referred player claims level 2 (ledger reference level_up:N, N>=2)
+-- Referral cash: inviter gets 50 cashable sparks when the referred player claims level 2 (ledger reference level_up:N, N>=2), up to 50 friends
 ALTER TABLE referrals ADD COLUMN IF NOT EXISTS cash_paid boolean NOT NULL DEFAULT false;
 ALTER TABLE referrals ADD COLUMN IF NOT EXISTS cash_paid_at timestamptz;
 
@@ -116,7 +116,7 @@ BEGIN
   IF NOT FOUND THEN RETURN NEW; END IF;
   SELECT count(*) INTO v_paid FROM referrals WHERE referrer_id = v_ref.referrer_id AND cash_paid;
   UPDATE referrals SET cash_paid = true, cash_paid_at = now() WHERE referred_id = v_user;
-  IF v_paid < 25 THEN
+  IF v_paid < 50 THEN
     PERFORM credit_wallet_for_user(v_ref.referrer_id, 50, 'referral_cash', v_user::text);
   END IF;
   RETURN NEW;
