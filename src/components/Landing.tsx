@@ -221,7 +221,7 @@ function Landing({ onStart, onSignIn }: LandingProps) {
             <article className="lp-step cash">
               <div className="lp-step-head"><span className="quest-icon"><Banknote size={20} /></span><span className="lp-step-num">04</span></div>
               <h3>Cash out</h3>
-              <p>Members turn eligible sparks into real payouts. 100-spark minimum.</p>
+              <p>Everyone can turn eligible sparks into real payouts. $10 minimum.</p>
             </article>
           </div>
           <div className="lp-band">
