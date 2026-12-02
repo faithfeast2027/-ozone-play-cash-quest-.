@@ -43,7 +43,7 @@ export default function InviteFriends({ userId, onClose }: { userId: string; onC
         <button className="modal-close" onClick={onClose} aria-label="Close"><X size={17} /></button>
         <p className="eyebrow">FIELD NETWORK / INVITE</p>
         <h2>Bring your crew.</h2>
-        <p className="store-subtitle">Share your link. When a friend joins with it, you're auto-added as friends, you get <strong>+100 sparks</strong> and they get <strong>+50</strong>.</p>
+        <p className="store-subtitle">Share your link. When a friend joins with it, you're auto-added as friends and they get <strong>+50 sparks</strong>. When they reach player level 2, you get <strong>$0.50 cash</strong> (50 cash sparks).</p>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '16px 0 12px', padding: '11px 13px', borderRadius: 13, border: '1px solid #34444a', background: '#0d1519' }}>
           <input readOnly value={link} onFocus={(e) => e.currentTarget.select()} style={{ flex: 1, minWidth: 0, background: 'transparent', border: 0, outline: 'none', color: '#e6eee9', fontSize: 12 }} />
           <button onClick={copy} aria-label="Copy link" style={{ padding: '7px 10px', borderRadius: 10, fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }}>{copied ? <><Check size={13} /> Copied</> : <><Copy size={13} /> Copy</>}</button>
@@ -60,7 +60,7 @@ export default function InviteFriends({ userId, onClose }: { userId: string; onC
             <ol style={{ margin: '8px 0 0', paddingLeft: 20, fontSize: 13, display: 'grid', gap: 4 }}>{leaders.map((l, i) => <li key={i}><b>{l.name}</b> · {l.count} friend{l.count === 1 ? '' : 's'}</li>)}</ol>
           )}
         </div>
-        <p style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#84939a', fontSize: 11, marginTop: 14 }}><Gift size={13} /> {count === null ? 'Invite bonuses are play sparks.' : `${count} friend${count === 1 ? '' : 's'} joined with your link. Invite bonuses are play sparks.`}</p>
+        <p style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#84939a', fontSize: 11, marginTop: 14 }}><Gift size={13} /> {count === null ? 'Invite cash counts toward your $10 cashout.' : `${count} friend${count === 1 ? '' : 's'} joined with your link. Invite cash counts toward your $10 cashout.`}</p>
       </div>
     </div>
   );
