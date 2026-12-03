@@ -1,5 +1,5 @@
 // Egg Hatching: client wrappers for the hatchery RPCs + buddy variant looks.
-// The server decides everything that matters (egg tier, distance walked, what hatches); this file only
+// The server decides everything that matters (egg tier, check-in progress, what hatches); this file only
 // calls the RPCs, describes variants, and mirrors the worn looks to localStorage so AR buddies can show them.
 import type { CSSProperties } from 'react';
 import { useSyncExternalStore } from 'react';
@@ -123,3 +123,9 @@ export function withLook(all: Record<string, Look>, buddy: string, className?: s
 }
 
 export const walkedPct = (e: Egg) => Math.min(1, (e.walked_m ?? 0) / (e.km * 1000));
+
+/** Eggs hatch from Live Map check-ins: each check-in banks 500 m, so 1 km = 2 check-ins. */
+export const CHECKIN_M = 500;
+export const checkinsNeeded = (km: number) => km * 2;
+export const checkinsDone = (e: Egg) => Math.floor((e.walked_m ?? 0) / CHECKIN_M);
+export const checkinLabel = (km: number) => `${checkinsNeeded(km)} check-ins`;

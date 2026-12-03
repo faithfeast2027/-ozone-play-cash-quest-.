@@ -230,7 +230,7 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
     const total = r.visitor_reward + (r.boost_bonus ?? 0) + (r.sponsor_bonus ?? 0);
     reportGameResult('livemap', total);
     onWalletUpdate(); loadPlots(); refreshLand();
-    tryEggAfterCheckIn(playerId).then((egg) => { if (egg) window.setTimeout(() => showToast(true, `🥚 You found a ${TIER_INFO[egg.tier].name} ${egg.km} km egg! Open the Hatchery in Quests.`), 2600); });
+    tryEggAfterCheckIn(playerId).then((egg) => { if (egg) window.setTimeout(() => showToast(true, `🥚 You found a ${TIER_INFO[egg.tier].name} egg (${egg.km * 2} check-ins to hatch)! Open the Hatchery in Quests.`), 2600); });
     return { ok: true, text: `+${total} sparks for showing up${r.sponsor_bonus ? ` · ${r.sponsor_bonus} bonus from ${r.sponsor_name}` : ''}${r.boost_bonus ? ' · Rush Hour bonus!' : ''}${r.owner_name ? ` · ${r.owner_name} earned ${r.owner_reward}` : ''}` };
   };
 

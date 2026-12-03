@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Loader2, Egg as EggIcon, Footprints, Moon, CloudRain, Sparkles, Check } from 'lucide-react';
+import { X, Loader2, Egg as EggIcon, MapPin, Moon, CloudRain, Sparkles, Check } from 'lucide-react';
 import {
-  fetchHatchery, claimDailyEgg, startIncubation, hatchEgg, setBuddyLook, walkedPct, variantFilter, variantName, isBuddy,
+  fetchHatchery, claimDailyEgg, startIncubation, hatchEgg, setBuddyLook, walkedPct, checkinsDone, checkinsNeeded, checkinLabel, variantFilter, variantName, isBuddy,
   TIER_INFO, CREATURE_INFO, AURA_INFO, EGG_EVENT, type Egg, type EggTier, type HatcheryState, type Creature, type VariantColor, type Aura,
 } from '@/lib/hatchery';
 import { useWeather } from '@/components/ARWeather';
@@ -13,7 +13,7 @@ import { useA11y } from '@/lib/a11y';
 import '@/hatchery.css';
 
 // 🥚 Hatchery: claim a free egg a day, find more on Live Map check-ins, incubate up to 3,
-// and walk (banked Walk & Earn distance) to hatch buddy variants and two hatch-only creatures.
+// and check in on the Live Map (each check-in = 0.5 km of egg credit) to hatch buddy variants and two hatch-only creatures.
 
 /** Render a full-screen modal at the app root (keeps the theme class, escapes blurred/clipped panels). */
 export const toAppRoot = (node: ReactNode) => createPortal(node, document.querySelector('main.app-shell') ?? document.body);
@@ -169,7 +169,7 @@ export default function Hatchery({ onClose }: Props) {
   const claim = () => act('daily', async () => {
     const r = await claimDailyEgg();
     if (!r.claimed) throw new Error('You already grabbed today\'s free egg. Come back tomorrow!');
-    if (r.egg) flash(`🥚 You got a ${TIER_INFO[r.egg.tier].name} ${r.egg.km} km egg!`);
+    if (r.egg) flash(`🥚 You got a ${TIER_INFO[r.egg.tier].name} egg (${checkinLabel(r.egg.km)})!`);
   });
 
   const hatch = async (egg: Egg) => {
@@ -192,9 +192,9 @@ export default function Hatchery({ onClose }: Props) {
     <div className="modal-backdrop hx-backdrop" onClick={onClose}>
       <div className="store-modal hx-modal" onClick={(e) => e.stopPropagation()}>
         <button className="modal-close" onClick={onClose} aria-label="Close Hatchery"><X size={17} /></button>
-        <p className="eyebrow">🥚 HATCHERY / WALK TO HATCH</p>
+        <p className="eyebrow">🥚 HATCHERY / CHECK IN TO HATCH</p>
         <h2>Hatch your crew.</h2>
-        <p className="store-subtitle">Grab a free egg every day and find more at Live Map check-ins. Incubate up to 3 at a time, then walk with Walk &amp; Earn: banked distance hatches them into rare buddy looks and hatch-only creatures.</p>
+        <p className="store-subtitle">Grab a free egg every day and find more at Live Map check-ins. Incubate up to 3 at a time, then keep checking in on the Live Map: every check-in warms your eggs until they hatch into rare buddy looks and hatch-only creatures.</p>
 
         {err && <div className="checkout-error">{err}</div>}
         {toast && <div className="hx-toast" role="status">{toast}</div>}
@@ -222,36 +222,36 @@ export default function Hatchery({ onClose }: Props) {
                   <div key={e.id} className={`hx-inc ${ready ? 'ready' : ''}`}>
                     <EggArt tier={e.tier} condition={e.condition} size={52} wobble={ready} />
                     <div className="hx-inc-copy">
-                      <strong>{TIER_INFO[e.tier].name} · {e.km} km</strong>
+                      <strong>{TIER_INFO[e.tier].name} · {checkinLabel(e.km)}</strong>
                       <span className="hx-bar"><i style={{ width: `${pct * 100}%`, background: TIER_INFO[e.tier].color }} /></span>
-                      <small>{((e.walked_m ?? 0) / 1000).toFixed(2)} / {e.km} km walked</small>
+                      <small>{Math.min(checkinsDone(e), checkinsNeeded(e.km))} / {checkinsNeeded(e.km)} check-ins</small>
                       {e.condition === 'night' && <small className="hx-cond"><Moon size={11} /> Hatches 9pm–5am ET {s.night_now ? '· it\'s night now!' : ''}</small>}
                       {e.condition === 'rain' && <small className="hx-cond"><CloudRain size={11} /> Hatch in the rain for a Rain aura {weather ? (raining ? '· it\'s raining!' : '· no rain right now') : ''}</small>}
                     </div>
                     {ready
                       ? <button className="primary-button hx-hatch-btn" onClick={() => hatch(e)} disabled={!!busy || nightLock}>{nightLock ? '🌙 Night only' : busy === e.id ? <Loader2 className="spin" size={14} /> : 'Hatch!'}</button>
-                      : <span className="hx-walk"><Footprints size={14} /></span>}
+                      : <span className="hx-walk"><MapPin size={14} /></span>}
                   </div>
                 );
               })}
               {Array.from({ length: empty }).map((_, i) => <div key={`empty${i}`} className="hx-inc empty"><span className="hx-slot" /><small>Empty incubator · pick an egg below</small></div>)}
             </div>
-            <p className="hx-note">👟 Only walks you bank in Walk &amp; Earn after an egg starts incubating count toward it. Every incubating egg gets the full distance.</p>
+            <p className="hx-note">📍 Only Live Map check-ins made after an egg starts incubating count toward it. Every incubating egg gets credit for each check-in.</p>
 
             <h3 className="hx-h3">Egg bag <span>{stored.length}/{s.max_stored}</span></h3>
             {stored.length === 0 ? <p className="hx-empty">No eggs waiting. Claim your daily egg or check in on the Live Map.</p> : (
               <div className="hx-bag">
                 {stored.map((e) => (
-                  <button key={e.id} className="hx-bag-egg" onClick={() => act(e.id, () => startIncubation(e.id), `${TIER_INFO[e.tier].name} egg is incubating. Go walk ${e.km} km!`)} disabled={!!busy || empty === 0} title={empty === 0 ? 'All incubators are busy' : 'Incubate'}>
+                  <button key={e.id} className="hx-bag-egg" onClick={() => act(e.id, () => startIncubation(e.id), `${TIER_INFO[e.tier].name} egg is incubating. Check in ${checkinsNeeded(e.km)} times on the Live Map to hatch it!`)} disabled={!!busy || empty === 0} title={empty === 0 ? 'All incubators are busy' : 'Incubate'}>
                     <EggArt tier={e.tier} condition={e.condition} size={42} />
-                    <strong>{e.km} km</strong>
+                    <strong>{checkinsNeeded(e.km)} 📍</strong>
                     <small>{busy === e.id ? '…' : empty === 0 ? 'Full' : 'Incubate'}</small>
                   </button>
                 ))}
               </div>
             )}
             <div className="hx-legend">
-              {(['common', 'rare', 'legendary'] as EggTier[]).map((t) => <span key={t}><i style={{ background: TIER_INFO[t].color }} /> {TIER_INFO[t].name} · {TIER_INFO[t].km} km</span>)}
+              {(['common', 'rare', 'legendary'] as EggTier[]).map((t) => <span key={t}><i style={{ background: TIER_INFO[t].color }} /> {TIER_INFO[t].name} · {checkinLabel(TIER_INFO[t].km)}</span>)}
             </div>
           </>
         ) : (
@@ -285,7 +285,7 @@ export default function Hatchery({ onClose }: Props) {
   );
 }
 
-/** Small egg progress card for Walk & Earn. Opens the Hatchery. */
+/** Small egg progress card. Opens the Hatchery. */
 export function EggMini() {
   const [s, setS] = useState<HatcheryState | null>(null);
   const [open, setOpen] = useState(false);
@@ -297,12 +297,12 @@ export function EggMini() {
   return (
     <>
       <button className="hx-mini" onClick={() => setOpen(true)}>
-        <span className="hx-mini-head"><strong>🥚 Egg incubators</strong><small>{inc.length ? 'Banked walks hatch eggs' : waiting ? `${waiting} egg${waiting > 1 ? 's' : ''} waiting · tap to incubate` : s.daily_claimed ? 'Find eggs on the Live Map' : 'Free daily egg ready!'}</small></span>
+        <span className="hx-mini-head"><strong>🥚 Egg incubators</strong><small>{inc.length ? 'Live Map check-ins hatch eggs' : waiting ? `${waiting} egg${waiting > 1 ? 's' : ''} waiting · tap to incubate` : s.daily_claimed ? 'Find eggs on the Live Map' : 'Free daily egg ready!'}</small></span>
         {inc.map((e) => (
           <span key={e.id} className="hx-mini-row">
             <EggArt tier={e.tier} condition={e.condition} size={18} />
             <span className="hx-bar"><i style={{ width: `${walkedPct(e) * 100}%`, background: TIER_INFO[e.tier].color }} /></span>
-            <small>{walkedPct(e) >= 1 ? 'Ready!' : `${((e.walked_m ?? 0) / 1000).toFixed(1)}/${e.km} km`}</small>
+            <small>{walkedPct(e) >= 1 ? 'Ready!' : `${Math.min(checkinsDone(e), checkinsNeeded(e.km))}/${checkinsNeeded(e.km)} check-ins`}</small>
           </span>
         ))}
       </button>
