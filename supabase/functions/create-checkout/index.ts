@@ -99,8 +99,8 @@ serve(async (req: Request) => {
         const cfg = await stripe.billingPortal.configurations.create({
           business_profile: {
             headline: "Ozone Play: manage your Walk & Earn membership",
-            privacy_policy_url: "https://ozone-cash-quest.netlify.app/terms.html#privacy",
-            terms_of_service_url: "https://ozone-cash-quest.netlify.app/terms.html",
+            privacy_policy_url: "https://ozonecashquest.io/terms.html#privacy",
+            terms_of_service_url: "https://ozonecashquest.io/terms.html",
           },
           features: {
             customer_update: { enabled: true, allowed_updates: ["email"] },
