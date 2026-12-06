@@ -10,6 +10,13 @@ import {
 } from '@/lib/crew';
 import '@/ozone-chat.css';
 
+/** Tiny markdown: **bold** becomes <strong>, stray * bullets become •. */
+function renderMd(t: string) {
+  const clean = t.replace(/^\s*[*-]\s+/gm, '• ');
+  return clean.split(/(\*\*[^*]+\*\*)/g).map((part, i) => (/^\*\*[^*]+\*\*$/.test(part) ? <strong key={i}>{part.slice(2, -2)}</strong> : part.replace(/\*\*/g, '')));
+}
+
+
 export type OzoneChatContext = { username: string; level: number; sparks: number; questsLeft: number; isSubscriber: boolean };
 export type ChatTab = 'ai' | 'crew';
 
@@ -169,7 +176,7 @@ function SoloChat({ userId, context, active }: { userId: string; context: OzoneC
               {m.role === 'assistant' ? <img className="ozc-avatar" src={c.image} alt={c.name} /> : <span className="ozc-avatar me">{initial}</span>}
               <div className="ozc-msg">
                 <span className="ozc-meta">{m.role === 'assistant' ? <b>{c.name}</b> : <b>You</b>} · {timeLabel(m.at)}</span>
-                <div className="ozc-bubble">{m.content}</div>
+                <div className="ozc-bubble">{renderMd(m.content)}</div>
               </div>
             </div>
           );
