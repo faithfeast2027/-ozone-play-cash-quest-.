@@ -132,3 +132,9 @@
 @keyframes ozc-pop { from { opacity: 0; transform: translateY(6px) scale(.97); } }
 @keyframes ozc-dot { 0%, 80%, 100% { transform: translateY(0); opacity: .45; } 40% { transform: translateY(-4px); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ozc-backdrop, .ozc-sheet, .ozc-row { animation: none; } .ozc-typing i { animation-duration: 2.4s; } }
+
+/* Hark fix Dec 5: keep chat inside the screen on phones (grid min-content was pushing it off the right edge). */
+.ozc-backdrop { grid-template-columns: minmax(0, 1fr); }
+.ozc-sheet { min-width: 0; max-width: 100%; overflow-x: hidden; justify-self: center; }
+.ozc-sheet > *, .ozc-row, .ozc-msg, .ozc-bubble, .ozc-chips { min-width: 0; max-width: 100%; }
+.ozc-bubble strong { font-weight: 800; }
