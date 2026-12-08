@@ -250,7 +250,7 @@ function Landing({ onStart, onSignIn }: LandingProps) {
             <p>Buy plots on a real city map and earn sparks every time players check in. Turn on Rush Hour to make your plot glow and draw a crowd.</p>
             <div className="lp-mission">
               <HandHeart size={18} />
-              <p>Faithfeast restaurants earn bonus drops. Faithfeast, sponsored by Givenga, is ending food scarcity one neighborhood at a time, from a smartphone near you.</p>
+              <p>Faithfeast restaurants earn bonus drops. Faithfeast, sponsored by Givinga, is ending food scarcity one neighborhood at a time, from a smartphone near you.</p>
             </div>
           </div>
         </section>
