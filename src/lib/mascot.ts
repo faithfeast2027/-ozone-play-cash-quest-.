@@ -45,7 +45,7 @@ export function mascotCheer(kind: CheerKind) { mascotSay(pick(CHEERS[kind]), kin
 
 export const TIP_LINES = [
   'Tip: finish all 4 daily quests to open the bonus chest.',
-  'Tip: Live Map and Walk & Earn sparks are the cash-eligible ones.',
+  'Tip: Live Map sparks are the cash-eligible ones. Walking earns free play sparks.',
   'Combos stack fast in Spark Run. Chain those coins!',
   'Unlock Volt, Ember, or Nova for faster runs.',
   'Drag me anywhere. I\'ll remember the spot.',

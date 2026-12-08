@@ -8,9 +8,6 @@ import {
   Sparkles,
   Play,
   Square,
-  Lock,
-  Crown,
-  RotateCcw,
   TrendingUp,
   Clock,
 } from 'lucide-react';
@@ -18,25 +15,18 @@ import {
   fetchActiveWalkSession,
   fetchWalkHistory,
   supabase,
-  fetchSubscription,
   fetchWallet,
   getOrCreatePlayerId,
-  openBillingPortal,
-  startSubscriptionCheckout,
   startWalkSession,
   updateWalkSession,
-  type Subscription,
   type WalkSession,
 } from '@/lib/supabase';
 
 const STEPS_PER_METER = 1.35;
 const STEPS_PER_SPARK = 100;
-const TIERS = [
-  { id: 'walk', name: 'Walk', price: '$7.99', day: 150, cash: 6 },
-  { id: 'stride', name: 'Stride', price: '$14.99', day: 250, cash: 12 },
-  { id: 'marathon', name: 'Marathon', price: '$24.99', day: 400, cash: 20 },
-] as const;
-type TierId = (typeof TIERS)[number]['id'];
+// Free for every signed-in player: walking earns PLAY sparks only (never cashable).
+// Must match v_daycap in public.bank_walk (supabase free_walking.sql).
+const DAILY_WALK_CAP = 200;
 const MAX_SPEED_MS = 3.4;
 
 type Props = {
@@ -45,9 +35,7 @@ type Props = {
 };
 
 export default function WalkEarn({ onClose, onWalletUpdate }: Props) {
-  const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [loading, setLoading] = useState(true);
-  const [subscribing, setSubscribing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<WalkSession | null>(null);
   const [steps, setSteps] = useState(0);
@@ -98,15 +86,10 @@ export default function WalkEarn({ onClose, onWalletUpdate }: Props) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const isMember = subscription?.status === 'active';
-  const myTier = TIERS.find((t) => t.id === subscription?.plan) ?? TIERS[0];
-  const DAILY_WALK_CAP = myTier.day;
-
   useEffect(() => {
     (async () => {
       try {
-        const [sub, active] = await Promise.all([fetchSubscription(), fetchActiveWalkSession()]);
-        setSubscription(sub);
+        const active = await fetchActiveWalkSession();
         if (active) {
           setSession(active);
           sessionIdRef.current = active.id;
@@ -117,7 +100,7 @@ export default function WalkEarn({ onClose, onWalletUpdate }: Props) {
           setDistanceM(active.distance_m);
         }
       } catch (err) {
-        setError('Could not load your membership.');
+        setError('Could not load your walk.');
       } finally {
         setLoading(false);
       }
@@ -214,28 +197,6 @@ export default function WalkEarn({ onClose, onWalletUpdate }: Props) {
     fetchActiveWalkSession().then(() => {}).catch(() => {});
   };
 
-  const handleSubscribe = async (tier: TierId = 'walk') => {
-    setError(null);
-    setSubscribing(true);
-    try {
-      const url = await startSubscriptionCheckout(tier);
-      window.location.href = url;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Subscription setup failed.');
-    } finally {
-      setSubscribing(false);
-    }
-  };
-
-  const handlePortal = async () => {
-    try {
-      const url = await openBillingPortal();
-      window.location.href = url;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not open billing portal.');
-    }
-  };
-
   const distanceKm = (distanceM / 1000).toFixed(2);
   const sparksEarned = Math.min(Math.floor(steps / STEPS_PER_SPARK), DAILY_WALK_CAP);
 
@@ -243,31 +204,14 @@ export default function WalkEarn({ onClose, onWalletUpdate }: Props) {
     <div className="modal-backdrop" onClick={onClose}>
       <div className="store-modal walk-modal" onClick={(e) => e.stopPropagation()}>
         <button className="modal-close" onClick={onClose}><X size={17} /></button>
-        <p className="eyebrow">MEMBERSHIP / WALK & EARN</p>
+        <p className="eyebrow">FREE / WALK FOR SPARKS</p>
         <h2>Walk to earn sparks.</h2>
-        <p className="store-subtitle">Members earn 1 spark per 100 steps at walking or jogging speed, and sparks bank when you finish. Higher plans earn more per day and cash out more each month.</p>
+        <p className="store-subtitle">Free for every player. Earn 1 spark per 100 steps at walking or jogging speed, up to {DAILY_WALK_CAP} a day. Sparks bank when you finish. Spend them on plots, boosts and games. Walking sparks are play sparks and can't be cashed out.</p>
 
         {error && <div className="checkout-error">{error}</div>}
 
         {loading ? (
-          <div className="walk-loading">Checking your membership…</div>
-        ) : !isMember ? (
-          <div className="walk-gate">
-            <div className="gate-card">
-              <Crown size={26} />
-              <strong>Walk & Earn is a members-only feature</strong>
-              <p>Pick a plan. Earn more, cash out more. Cancel anytime.</p>
-              <div style={{ display: 'grid', gap: 8, width: '100%' }}>
-                {TIERS.map((t) => (
-                  <button key={t.id} className={t.id === 'stride' ? 'primary-button full' : 'full'} onClick={() => handleSubscribe(t.id)} disabled={subscribing} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '12px 14px' }}>
-                    <span style={{ textAlign: 'left' }}><b>{t.name} · {t.price}/mo</b><br /><small>{t.day} walk sparks/day · cash out up to ${t.cash}/mo</small></span>
-                    {subscribing ? <span>…</span> : <Sparkles size={15} />}
-                  </button>
-                ))}
-              </div>
-              <small>Billing handled securely by Stripe. Manage your plan anytime from this screen.</small>
-            </div>
-          </div>
+          <div className="walk-loading">Getting your walk ready…</div>
         ) : (
           <div className="walk-active">
             <div className="walk-stat-grid">
@@ -349,18 +293,7 @@ export default function WalkEarn({ onClose, onWalletUpdate }: Props) {
               )}
             </div>
 
-            <div style={{ display: 'grid', gap: 6, marginBottom: 10 }}>
-              <small>Your plan: <b>{myTier.name}</b> · {myTier.day} walk sparks/day · cash out up to ${myTier.cash}/mo</small>
-              {TIERS.filter((t) => t.day > myTier.day).map((t) => (
-                <button key={t.id} onClick={() => { if (confirm(`Switch to ${t.name} for ${t.price}/mo? Stripe prorates the difference.`)) handleSubscribe(t.id); }} disabled={subscribing}>
-                  Upgrade to {t.name} · {t.price}/mo ({t.day}/day, ${t.cash}/mo cash)
-                </button>
-              ))}
-            </div>
             <button className="boost-button" onClick={() => setGhostsOpen(true)} style={{ marginBottom: 8 }}>👻 Friendly Ghost Buddies</button>
-            <button className="portal-link" onClick={handlePortal}>
-              <RotateCcw size={13} /> Manage your subscription
-            </button>
           </div>
         )}
       </div>
