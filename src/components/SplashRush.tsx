@@ -6,6 +6,7 @@ import GameShell, { type Phase, type RunResult } from '@/components/GameShell';
 import { Particles, Popups, Shake, startLoop, loadImage, drawAvatar, drawGem, roundRect, clamp, lerp, prefersReducedMotion, ROUNDED } from '@/lib/juice';
 import { sfx, haptic } from '@/lib/sfx';
 import { reportGameResult } from '@/lib/progress';
+const IOS_LITE = typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)); // iPhone/iPad: lighter drawing so Safari doesn't run out of memory
 
 /**
  * Splash Rush: a 2D (pseudo-3D, canvas only) water-slide racer. Original art, no assets.
@@ -31,7 +32,7 @@ const REWARD_CAP = 150; // must match the server cap for 'splash_rush'
 const SEG = 200;
 // Phone-friendly canvas fit: ignores CSS transforms and caps pixel density at 1.5x so older phones stay smooth.
 function fitLite(canvas: HTMLCanvasElement) {
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  const dpr = Math.min(window.devicePixelRatio || 1, IOS_LITE ? 1 : 1.5);
   const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
   const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
   if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
@@ -44,7 +45,7 @@ const ROAD_W = 1000; // slide half-width (world units)
 const CAM_H = 1100;
 const CAM_DEPTH = 1 / Math.tan((100 / 2) * Math.PI / 180);
 const PLAYER_Z = CAM_H * CAM_DEPTH; // player sits this far ahead of the camera
-const DRAW = 72; // slide segments drawn per frame (lower = smoother on older phones)
+const DRAW = IOS_LITE ? 56 : 72; // slide segments drawn per frame (lower = smoother on older phones)
 const HZ = 0.4; // horizon height (fraction of canvas)
 const MAX = SEG * 30; // top speed: 30 segments/s
 const CENTRI = 0.15;
@@ -107,6 +108,9 @@ export default function SplashRush({ character, onClose, onWalletUpdate }: Props
   const [runId, setRunId] = useState(0);
   const [best, setBest] = useState(() => parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  // free the canvas memory right away when the game closes (iPhone Safari is strict about canvas memory)
+  const lastCanvas = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => () => { const c = lastCanvas.current; if (c) { c.width = 0; c.height = 0; } }, []);
   const phaseRef = useRef<Phase>('ready'); phaseRef.current = phase;
   const playerIdRef = useRef(getOrCreatePlayerId());
   const keys = useRef({ left: false, right: false });
@@ -183,6 +187,7 @@ export default function SplashRush({ character, onClose, onWalletUpdate }: Props
       parts.burst(x, y, '#5fd4ff', big ? 22 : 8, big ? 300 : 160, { gravity: 520 });
     };
 
+    lastCanvas.current = canvas;
     let stage = fitLite(canvas);
     const onResize = () => { stage = fitLite(canvas); };
     window.addEventListener('resize', onResize);
@@ -266,7 +271,7 @@ export default function SplashRush({ character, onClose, onWalletUpdate }: Props
               if (bounceCd <= 0) { bounceCd = 0.4; speed *= 0.9; sfx.tap(); haptic(12); shake.add(4, 0.2); }
             }
           }
-          if (!reduced && speed > MAX * 0.4 && Math.random() < 0.5) parts.trail(w / 2 + (Math.random() - 0.5) * w * 0.12, h - 6, 'rgba(232,251,255,.8)', 3);
+          if (!reduced && !IOS_LITE && speed > MAX * 0.4 && Math.random() < 0.5) parts.trail(w / 2 + (Math.random() - 0.5) * w * 0.12, h - 6, 'rgba(232,251,255,.8)', 3);
           pz += speed * dt;
         } else if (pstate === 'air') {
           airT += dt;
@@ -456,7 +461,7 @@ export default function SplashRush({ character, onClose, onWalletUpdate }: Props
           const lift = a.state === 'air' ? Math.sin(Math.PI * clamp(1 - a.t, 0, 1)) * sw * 0.5 : edge * edge * sw * 0.2;
           if (a.state === 'out') { if (Math.floor(time * 8) % 2 === 0) continue; }
           drawRider(ctx, sx + sw * a.x, sy, r, a.color, false, lift, a.name);
-          if (!reduced && a.state === 'ride' && Math.random() < 0.3) parts.trail(sx + sw * a.x, sy - 2, 'rgba(232,251,255,.7)', 2);
+          if (!reduced && !IOS_LITE && a.state === 'ride' && Math.random() < 0.3) parts.trail(sx + sw * a.x, sy - 2, 'rgba(232,251,255,.7)', 2);
         }
         ctx.restore();
       }

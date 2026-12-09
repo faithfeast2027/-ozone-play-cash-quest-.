@@ -8,6 +8,7 @@ import { sfx, haptic } from '@/lib/sfx';
 import { reportGameResult } from '@/lib/progress';
 import { ROSTER, fighterById, skeleton, drawFighter, drawOrb, drawPortrait, mixPose, ease, P, FULL_H, shade, type FighterDef, type FighterId, type Pose, type Skel } from '@/lib/brawlFighters';
 import '@/brawl.css';
+const IOS_LITE = typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)); // iPhone/iPad: lighter drawing so Safari doesn't run out of memory
 
 /**
  * Block Brawl: an original 2D street-fighting game (canvas only, code-drawn art, no assets).
@@ -56,7 +57,7 @@ function mulberry32(a: number) {
   return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 function fitLite(canvas: HTMLCanvasElement) {
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  const dpr = Math.min(window.devicePixelRatio || 1, IOS_LITE ? 1 : 1.5);
   const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
   const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
   if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
@@ -135,6 +136,9 @@ export default function StreetBrawl({ character, onClose, onWalletUpdate }: Prop
   const [runId, setRunId] = useState(0);
   const [best, setBest] = useState(() => parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  // free the canvas memory right away when the game closes (iPhone Safari is strict about canvas memory)
+  const lastCanvas = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => () => { const c = lastCanvas.current; if (c) { c.width = 0; c.height = 0; } }, []);
   const playerIdRef = useRef(getOrCreatePlayerId());
   const input = useRef({ left: false, right: false, block: false, padBlock: false, holdBlock: false, queue: [] as Act[], orb: false });
   const touch = useRef<{ x: number; y: number; t: number; id: number; moved: boolean; timer: number | null } | null>(null);
@@ -559,6 +563,7 @@ export default function StreetBrawl({ character, onClose, onWalletUpdate }: Prop
     };
 
     if (playing) resetRound();
+    lastCanvas.current = canvas;
     let stg = fitLite(canvas);
     const stop = startLoop((rawDt) => {
       stg = fitLite(canvas); const { ctx, w, h } = stg; W = w; H = h;
