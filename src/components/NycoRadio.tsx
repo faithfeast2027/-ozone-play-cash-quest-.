@@ -11,6 +11,8 @@ import '@/nyco-radio.css';
 import { supabase } from '@/lib/supabase';
 import { SITE } from '@/lib/growth';
 import { ORICHARDS, ORICHARDS_PROFILE } from '@/lib/orichards';
+import FeaturedArtistsSection, { FeaturedPlayer } from '@/components/FeaturedArtists';
+import type { PlayingFeatured } from '@/lib/featuredArtists';
 
 type Props = { playerId: string; isAdmin?: boolean; signedIn: boolean; onWalletUpdate?: () => void };
 type Toast = { text: string; confetti?: boolean; n: number };
@@ -60,6 +62,7 @@ export default function NycoRadio({ playerId, isAdmin = false, signedIn, onWalle
   const [suno, setSuno] = useState<string | null>(null);
   const [sunoAll, setSunoAll] = useState(false);
   const [sunoMin, setSunoMin] = useState(false);
+  const [feat, setFeat] = useState<PlayingFeatured | null>(null); // Artist Radio (featured artists)
   const inviteFriends = useCallback(async () => {
     let uid = '';
     try { const { data } = await supabase.auth.getSession(); uid = data.session?.user.id ?? ''; } catch { /* ignore */ }
@@ -175,6 +178,7 @@ export default function NycoRadio({ playerId, isAdmin = false, signedIn, onWalle
   const playIndex = async (i: number) => {
     if (i >= unlocked) { showToast(`🔒 Walk ${((i) * STEPS_PER_TRACK - (progress?.steps ?? 0)).toLocaleString()} more steps to unlock`); return; }
     setErr(''); setIdx(i); idxRef.current = i;
+    setFeat(null);
     setRadioUi({ started: true });
     watched.current = { id: '', last: -1, secs: 0, startedFor: '' };
     const p = playerRef.current;
@@ -204,7 +208,7 @@ export default function NycoRadio({ playerId, isAdmin = false, signedIn, onWalle
   const toggle = () => {
     const p = playerRef.current;
     if (!p) { playIndex(idx); return; }
-    if (playing) p.pauseVideo(); else p.playVideo();
+    if (playing) p.pauseVideo(); else { setFeat(null); p.playVideo(); }
   };
   const next = () => playIndex(nextUnlocked(idx));
   const prev = () => playIndex((idx - 1 + TRACKS.length) % TRACKS.length);
@@ -305,6 +309,7 @@ export default function NycoRadio({ playerId, isAdmin = false, signedIn, onWalle
           </div>
         );
       })()}
+      {feat && <FeaturedPlayer now={feat} sheetOpen={ui.open} onChange={setFeat} />}
       {ui.open && (
         <div className="nr-backdrop" onClick={() => setRadioUi({ open: false })}>
           <div className="nr-sheet" role="dialog" aria-label="Nycodizzyyy Radio" onClick={(e) => e.stopPropagation()}>
@@ -342,11 +347,12 @@ export default function NycoRadio({ playerId, isAdmin = false, signedIn, onWalle
                 </div>
               )}
 
+              <FeaturedArtistsSection isAdmin={isAdmin} now={feat} onPlay={(a, i) => { try { playerRef.current?.pauseVideo?.(); } catch { /* ignore */ } setSuno(null); setFeat({ artist: a, index: i }); }} />
               <div className="nr-progress nr-suno">
                 <div className="nr-progress-top"><Radio size={14} /><span><b>ORICHARD$ on Suno</b> · {ORICHARDS.length} songs</span><a className="nr-steps" href={ORICHARDS_PROFILE} target="_blank" rel="noopener noreferrer">Profile <ExternalLink size={11} /></a></div>
                 <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0', display: 'grid', gap: 6 }}>
                   {(sunoAll ? ORICHARDS : ORICHARDS.slice(0, 12)).map((t) => (
-                    <li key={t.id}><button onClick={() => { try { playerRef.current?.pauseVideo?.(); } catch { /* ignore */ } setSuno(t.id); }} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', background: suno === t.id ? 'rgba(255,60,172,.16)' : 'rgba(255,255,255,.04)', border: '1px solid rgba(255,60,172,.25)', borderRadius: 10, padding: 6, color: 'inherit', textAlign: 'left' }}>
+                    <li key={t.id}><button onClick={() => { try { playerRef.current?.pauseVideo?.(); } catch { /* ignore */ } setFeat(null); setSuno(t.id); }} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', background: suno === t.id ? 'rgba(255,60,172,.16)' : 'rgba(255,255,255,.04)', border: '1px solid rgba(255,60,172,.25)', borderRadius: 10, padding: 6, color: 'inherit', textAlign: 'left' }}>
                       {t.img && <img src={t.img} alt="" loading="lazy" style={{ width: 38, height: 38, borderRadius: 8, objectFit: 'cover' }} />}
                       <span style={{ flex: 1, minWidth: 0 }}><strong style={{ display: 'block', fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.title}</strong><small style={{ opacity: .7 }}>{fmtTime(t.sec)}</small></span>
                       <Play size={15} />
