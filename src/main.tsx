@@ -6,6 +6,9 @@ import './index.css';
 import './arcade.css';
 import './mascot.css';
 import './theme-pink.css';
+import './theme-dark-pop.css';
+import './theme-light-pop.css';
+import './theme-red-pop.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
