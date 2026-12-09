@@ -1,0 +1,13 @@
+/* Ozone Highway (neon night-traffic racer). Additive styles only. */
+.arc-highway { --accent: #ff4fd8; --accent2: #5fe0ff; }
+.arc-highway, .arc-highway * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.arc-highway .arcade-canvas { touch-action: none; }
+.highway-card-home { --card-accent: rgba(255,79,216,.55); }
+.highway-card-home .quest-meta span:first-child { color: #ff8ae6; }
+.quest-icon.highway { color: #ff4fd8; background: rgba(255,79,216,.14); }
+
+.arc-highway .hwy-controls { display: flex; gap: 10px; width: 100%; align-items: stretch; }
+.arc-highway .hwy-steer { flex: 0 0 auto; width: 64px; min-height: 54px; padding: 0; justify-content: center; }
+.arc-highway .hwy-nitro { flex: 1 1 auto; min-height: 54px; gap: 8px; justify-content: center; font: 900 16px var(--rounded, system-ui); letter-spacing: .05em; color: #2a0626; background: linear-gradient(135deg, #ff7ae0, #ffb02e); border-color: transparent; }
+.arc-highway .hwy-steer:active, .arc-highway .hwy-nitro:active { filter: brightness(1.15); transform: scale(.97); }
+.arc-highway .hud-chip.hwy-full { color: #ffd34d; }

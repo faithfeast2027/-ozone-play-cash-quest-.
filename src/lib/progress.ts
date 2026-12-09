@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { creditSparks } from '@/lib/supabase';
 
-export type GameId = 'spark_run' | 'temple' | 'floppy' | 'nyc' | 'mancala' | 'drunk' | 'livemap' | 'splash' | 'brawl' | 'sling';
+export type GameId = 'spark_run' | 'temple' | 'floppy' | 'nyc' | 'mancala' | 'drunk' | 'livemap' | 'splash' | 'brawl' | 'sling' | 'highway';
 
 export const GAME_NAMES: Record<GameId, string> = {
   spark_run: 'Spark Run',
@@ -16,6 +16,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   splash: 'Splash Rush',
   brawl: 'Block Brawl',
   sling: 'Sling Rider',
+  highway: 'Ozone Highway',
 };
 
 type BuddyStats = { steps: number; taps: number; dances: number };
@@ -118,7 +119,7 @@ export function levelFromXp(xp: number) {
 }
 export function levelReward(level: number) { return Math.min(100, 15 + level * 5); }
 
-const XP_DIVISOR: Record<GameId, number> = { spark_run: 10, temple: 8, floppy: 3, nyc: 12, mancala: 1, drunk: 1, livemap: 1, splash: 15, brawl: 15, sling: 6 };
+const XP_DIVISOR: Record<GameId, number> = { spark_run: 10, temple: 8, floppy: 3, nyc: 12, mancala: 1, drunk: 1, livemap: 1, splash: 15, brawl: 15, sling: 6, highway: 25 };
 export function xpForRun(game: GameId, score: number, won: boolean) {
   if (game === 'drunk') return 8;
   if (game === 'livemap') return 25;
