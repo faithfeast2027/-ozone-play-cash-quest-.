@@ -1,0 +1,27 @@
+/* Sling Rider (slingshot RC car game). Additive styles only. */
+.arc-sling { --accent: #5fe0ff; --accent2: #ff4fd8; }
+.arc-sling, .arc-sling * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.arc-sling .arcade-canvas { touch-action: none; }
+.sling-card-home { --card-accent: rgba(95,224,255,.55); }
+.sling-card-home .quest-meta span:first-child { color: #7ceaff; }
+.quest-icon.sling { color: #5fe0ff; background: rgba(95,224,255,.14); }
+
+.arc-sling .sling-gas { flex: 1 1 auto; width: 100%; min-height: 54px; gap: 8px; font: 900 16px var(--rounded, system-ui); letter-spacing: .04em; color: #061628; background: linear-gradient(135deg, #7cf0ff, #6a8bff); border-color: transparent; }
+.arc-sling .sling-gas:active { filter: brightness(1.15); transform: scale(.98); }
+.arc-sling .hud-chip.sling-low { color: #ff6b77; }
+
+.sling-garage { position: absolute; inset: 0; z-index: 4; overflow-y: auto; padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 9px; background: linear-gradient(180deg, rgba(10,6,34,.9), rgba(30,8,48,.95)); color: #f4f2ff; }
+.sling-garage h3 { margin: 0; text-align: center; font: 900 21px var(--rounded, system-ui); letter-spacing: -.01em; }
+.sling-coins { margin: 0 0 2px; display: flex; justify-content: center; align-items: center; gap: 6px; font: 800 15px var(--rounded, system-ui); color: #ffd34d; }
+.sling-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); }
+.sling-row-icon { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #5fe0ff; background: rgba(95,224,255,.14); }
+.sling-row-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sling-row-main b { font: 800 14px var(--rounded, system-ui); }
+.sling-row-main small { font-size: 12px; color: rgba(244,242,255,.65); }
+.sling-pips { display: flex; gap: 4px; margin-top: 2px; }
+.sling-pips i { width: 16px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.15); }
+.sling-pips i.on { background: linear-gradient(90deg, #5fe0ff, #ff4fd8); }
+.sling-buy { flex: 0 0 auto; min-width: 64px; height: 36px; padding: 0 10px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; font: 900 13px var(--rounded, system-ui); color: #241400; background: linear-gradient(135deg, #ffe16b, #ffb02e); border: 0; cursor: pointer; }
+.sling-buy:disabled { color: rgba(255,255,255,.45); background: rgba(255,255,255,.08); cursor: default; }
+.sling-go { margin-top: 4px; align-self: stretch; justify-content: center; }
+.sling-note { text-align: center; font-size: 11px; color: rgba(244,242,255,.55); }
