@@ -373,12 +373,12 @@ export default function SplashRush({ character, onClose, onWalletUpdate }: Props
       shake.apply(ctx);
       // sky
       const sky = ctx.createLinearGradient(0, 0, 0, h * HZ);
-      sky.addColorStop(0, '#ff9fb8'); sky.addColorStop(0.55, '#ffc59c'); sky.addColorStop(1, '#8fe3ff');
+      sky.addColorStop(0, '#1a0638'); sky.addColorStop(0.5, '#7a1fa2'); sky.addColorStop(0.85, '#ff2e93'); sky.addColorStop(1, '#ff8a3d');
       ctx.fillStyle = sky; ctx.fillRect(-20, -20, w + 40, h * HZ + 22);
       // sun + far hills (parallax with curves)
-      ctx.fillStyle = 'rgba(255,240,200,.85)'; ctx.beginPath(); ctx.arc(((0.72 - bgX * 0.3) % 1 + 1) % 1 * w, h * HZ * 0.45, Math.min(w, h) * 0.07, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffe14d'; ctx.shadowColor = '#ff2e93'; ctx.shadowBlur = 24; ctx.beginPath(); ctx.arc(((0.72 - bgX * 0.3) % 1 + 1) % 1 * w, h * HZ * 0.45, Math.min(w, h) * 0.07, 0, Math.PI * 2); ctx.fill();
       for (let layer = 0; layer < 2; layer++) {
-        ctx.fillStyle = layer === 0 ? '#5bb9c9' : '#2f8f9f';
+        ctx.shadowBlur = 0; ctx.fillStyle = layer === 0 ? '#3a1466' : '#210a45';
         const off = (bgX * (layer ? 1.2 : 0.6)) * w;
         ctx.beginPath(); ctx.moveTo(-10, h * HZ + 2);
         for (let x = -10; x <= w + 10; x += 12) {
@@ -389,7 +389,7 @@ export default function SplashRush({ character, onClose, onWalletUpdate }: Props
       }
       // pool far below
       const pool = ctx.createLinearGradient(0, h * HZ, 0, h);
-      pool.addColorStop(0, '#2fc6d6'); pool.addColorStop(1, '#0b6f8f');
+      pool.addColorStop(0, '#0057ff'); pool.addColorStop(1, '#0a0f4d');
       ctx.fillStyle = pool; ctx.fillRect(-20, h * HZ, w + 40, h - h * HZ + 20);
       if (!reduced) {
         ctx.fillStyle = 'rgba(255,255,255,.18)';
@@ -409,26 +409,26 @@ export default function SplashRush({ character, onClose, onWalletUpdate }: Props
         const alt = Math.floor(s.i / 3) % 2 === 0;
         const wh1 = p1.w * 0.22; const wh2 = p2.w * 0.22;
         // tube underside / supports
-        poly(ctx, p1.x - p1.w * 1.14, p1.y, p1.x + p1.w * 1.14, p1.y, p2.x + p2.w * 1.14, p2.y, p2.x - p2.w * 1.14, p2.y, alt ? '#e0f6ff' : '#c9ecf7');
+        poly(ctx, p1.x - p1.w * 1.14, p1.y, p1.x + p1.w * 1.14, p1.y, p2.x + p2.w * 1.14, p2.y, p2.x - p2.w * 1.14, p2.y, alt ? '#ffffff' : '#ffd6ec');
         // walls (gold lip where the edge is open for a jump)
         for (const side of [-1, 1] as const) {
           const open = s.open === side;
           const o1 = p1.x + side * p1.w; const o2 = p2.x + side * p2.w;
           if (open) {
-            poly(ctx, o1, p1.y, o1 + side * p1.w * 0.1, p1.y - wh1 * 0.25, o2 + side * p2.w * 0.1, p2.y - wh2 * 0.25, o2, p2.y, alt ? '#ffd34d' : '#ffb347');
+            poly(ctx, o1, p1.y, o1 + side * p1.w * 0.1, p1.y - wh1 * 0.25, o2 + side * p2.w * 0.1, p2.y - wh2 * 0.25, o2, p2.y, alt ? '#ffe600' : '#ffb000');
           } else {
-            poly(ctx, o1, p1.y, o1 + side * p1.w * 0.14, p1.y - wh1, o2 + side * p2.w * 0.14, p2.y - wh2, o2, p2.y, alt ? '#ff6fa8' : '#ff8fc0');
+            poly(ctx, o1, p1.y, o1 + side * p1.w * 0.14, p1.y - wh1, o2 + side * p2.w * 0.14, p2.y - wh2, o2, p2.y, alt ? '#ff2e93' : '#ff5cb0');
             poly(ctx, o1 + side * p1.w * 0.12, p1.y - wh1, o1 + side * p1.w * 0.16, p1.y - wh1 * 1.05, o2 + side * p2.w * 0.16, p2.y - wh2 * 1.05, o2 + side * p2.w * 0.12, p2.y - wh2, '#ffffff');
           }
         }
         // water bed
-        poly(ctx, p1.x - p1.w, p1.y, p1.x + p1.w, p1.y, p2.x + p2.w, p2.y, p2.x - p2.w, p2.y, alt ? '#2ab4ea' : '#35c2f2');
-        poly(ctx, p1.x - p1.w * 0.32, p1.y, p1.x + p1.w * 0.32, p1.y, p2.x + p2.w * 0.32, p2.y, p2.x - p2.w * 0.32, p2.y, alt ? 'rgba(255,255,255,.10)' : 'rgba(255,255,255,.18)');
+        poly(ctx, p1.x - p1.w, p1.y, p1.x + p1.w, p1.y, p2.x + p2.w, p2.y, p2.x - p2.w, p2.y, alt ? '#00c8ff' : '#00e0ff');
+        poly(ctx, p1.x - p1.w * 0.32, p1.y, p1.x + p1.w * 0.32, p1.y, p2.x + p2.w * 0.32, p2.y, p2.x - p2.w * 0.32, p2.y, alt ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.28)');
         if (s.finish || s.start) {
           const cells = 8;
           for (let c = 0; c < cells; c++) {
             const a1 = -1 + (2 * c) / cells; const a2 = -1 + (2 * (c + 1)) / cells;
-            poly(ctx, p1.x + p1.w * a1, p1.y, p1.x + p1.w * a2, p1.y, p2.x + p2.w * a2, p2.y, p2.x + p2.w * a1, p2.y, (c + s.i) % 2 ? '#ffffff' : '#1b2a3a');
+            poly(ctx, p1.x + p1.w * a1, p1.y, p1.x + p1.w * a2, p1.y, p2.x + p2.w * a2, p2.y, p2.x + p2.w * a1, p2.y, (c + s.i) % 2 ? '#ffffff' : '#ff2e93');
           }
         }
         maxy = p2.y;
@@ -446,7 +446,7 @@ export default function SplashRush({ character, onClose, onWalletUpdate }: Props
         if (hasGems) for (const g of s.gems) {
           if (g.taken) continue; g.t += rawDt;
           const gx = s.p1.x + s.p1.w * g.x; const r = Math.max(2, s.p1.w * 0.07);
-          drawGem(ctx, gx, s.p1.y - r * 1.4 + Math.sin(g.t * 5) * r * 0.2, r, '#b9f17b', '#3e9b54', g.t);
+          drawGem(ctx, gx, s.p1.y - r * 1.4 + Math.sin(g.t * 5) * r * 0.2, r, '#39ff88', '#00a86b', g.t);
         }
         if (items) for (const it of items) {
           const a = it.r!; const p = (a.z % SEG) / SEG;
@@ -482,7 +482,7 @@ export default function SplashRush({ character, onClose, onWalletUpdate }: Props
       // progress bar (race distance)
       const prog = clamp((pz - START * SEG - PLAYER_Z) / (RACE * SEG), 0, 1);
       ctx.fillStyle = 'rgba(0,0,0,.25)'; roundRect(ctx, 14, 12, w - 28, 6, 3); ctx.fill();
-      ctx.fillStyle = '#ffd34d'; roundRect(ctx, 14, 12, (w - 28) * prog, 6, 3); ctx.fill();
+      ctx.fillStyle = '#ff2e93'; roundRect(ctx, 14, 12, (w - 28) * prog, 6, 3); ctx.fill();
       for (const a of ai) { const ap = clamp((a.z - START * SEG - PLAYER_Z) / (RACE * SEG), 0, 1); ctx.fillStyle = a.color; ctx.beginPath(); ctx.arc(14 + (w - 28) * ap, 15, 3, 0, Math.PI * 2); ctx.fill(); }
       ctx.fillStyle = '#5fd4ff'; ctx.beginPath(); ctx.arc(14 + (w - 28) * prog, 15, 5, 0, Math.PI * 2); ctx.fill();
       // countdown
