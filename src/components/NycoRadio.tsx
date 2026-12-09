@@ -309,7 +309,7 @@ export default function NycoRadio({ playerId, isAdmin = false, signedIn, onWalle
           </div>
         );
       })()}
-      {feat && <FeaturedPlayer now={feat} sheetOpen={ui.open} onChange={setFeat} />}
+      {feat && <FeaturedPlayer now={feat} sheetOpen={ui.open} onChange={setFeat} onMinimize={() => setRadioUi({ open: false })} />}
       {ui.open && (
         <div className="nr-backdrop" onClick={() => setRadioUi({ open: false })}>
           <div className="nr-sheet" role="dialog" aria-label="Nycodizzyyy Radio" onClick={(e) => e.stopPropagation()}>

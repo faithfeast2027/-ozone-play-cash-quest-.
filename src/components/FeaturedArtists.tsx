@@ -139,9 +139,9 @@ function FeaturedAdmin({ onChanged }: { onChanged: () => void }) {
 }
 
 // ---------------------------------------------------------------- player (own YouTube frame, like the Suno player)
-type PlayerProps = { now: PlayingFeatured; sheetOpen: boolean; onChange: (next: PlayingFeatured | null) => void };
+type PlayerProps = { now: PlayingFeatured; sheetOpen: boolean; onChange: (next: PlayingFeatured | null) => void; onMinimize?: () => void };
 
-export function FeaturedPlayer({ now, sheetOpen, onChange }: PlayerProps) {
+export function FeaturedPlayer({ now, sheetOpen, onChange, onMinimize }: PlayerProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<YTPlayer | null>(null);
   const nowRef = useRef(now); nowRef.current = now;
@@ -195,7 +195,7 @@ export function FeaturedPlayer({ now, sheetOpen, onChange }: PlayerProps) {
           <a href={featuredWatchUrl(track.video_id)} target="_blank" rel="noopener noreferrer" aria-label="Watch on YouTube" style={iconBtn}><ExternalLink size={15} /></a>
           <button aria-label="Previous song" onClick={() => step(-1)} style={iconBtn}><SkipBack size={18} /></button>
           <button aria-label="Next song" onClick={() => step(1)} style={iconBtn}><SkipForward size={18} /></button>
-          <button aria-label="Minimize featured artist player" onClick={() => setMin(true)} style={iconBtn}><Minimize2 size={16} /></button>
+          <button aria-label="Minimize featured artist player" onClick={() => { setMin(true); onMinimize?.(); }} style={iconBtn}><Minimize2 size={16} /></button>
           <button aria-label="Stop featured artist" onClick={() => onChange(null)} style={iconBtn}><X size={16} /></button>
         </div>
       )}
