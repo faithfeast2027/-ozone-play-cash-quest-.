@@ -43,12 +43,12 @@ export const ROSTER: FighterDef[] = [
     id: 'nyco', name: 'Nycodizzyyy', tag: 'Headphones on. Beat drops.', style: 'Rhythm fighter',
     speed: 1, power: 0.95, hp: 100,
     special: { kind: 'wave', name: 'Bass Drop' }, ultra: 'Drop the Beat',
-    look: { skin: '#5a3825', skinDark: '#432819', top: '#5b2a86', topHi: '#7438ab', trim: '#f5c542', pants: '#1d2238', shoes: '#f5c542', shoeAccent: '#1d2238', hair: ['#16100c'], hairStyle: 'twists', beard: true, headphones: true, hood: true, aura: '#b98cff' },
+    look: { skin: '#5a3825', skinDark: '#432819', top: '#5b2a86', topHi: '#7438ab', trim: '#f5c542', pants: '#1d2238', shoes: '#f5c542', shoeAccent: '#1d2238', hair: ['#ff2a2a', '#c4161c'], hairStyle: 'twists', beard: true, headphones: true, hood: true, aura: '#b98cff' },
   },
   {
-    id: 'peach', name: 'Peach', tag: 'Georgia speed. Kicks for days.', style: 'Speed kicker',
+    id: 'peach', name: 'Kirichaaa', tag: 'Georgia speed. Kicks for days.', style: 'Speed kicker',
     speed: 1.2, power: 0.88, hp: 95,
-    special: { kind: 'spin', name: 'Peach Whirl' }, ultra: 'Georgia Heat',
+    special: { kind: 'spin', name: 'Kirichaaa Whirl' }, ultra: 'Georgia Heat',
     look: { skin: '#a86b45', skinDark: '#87532f', top: '#ff8a4c', topHi: '#ffa877', trim: '#ffffff', pants: '#ff8a4c', shoes: '#ffffff', shoeAccent: '#ff5c8a', hair: ['#1a1210'], hairStyle: 'puffs', hoops: true, stripes: true, aura: '#ff9b5c' },
   },
 ];
@@ -232,7 +232,7 @@ function drawHead(ctx: CanvasRenderingContext2D, def: FighterDef, c: V, ang: num
   ctx.fillStyle = L.hairStyle === 'twists' || L.hairStyle === 'puffs' ? L.hair[0] : L.hair[0];
   ctx.beginPath(); ctx.arc(0, 0, r * 1.02, Math.PI * 1.02, Math.PI * 1.95); ctx.quadraticCurveTo(r * 0.2, -r * 0.45, -r * 0.9, -r * 0.05); ctx.closePath(); ctx.fill();
   if (L.hairStyle === 'dreads' || L.hairStyle === 'crown') { for (let i = 0; i < 6; i++) { const a = Math.PI * (1.08 + i * 0.15); ctx.fillStyle = L.hair[(i + 1) % L.hair.length]; ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.86, Math.sin(a) * r * 0.86, 4.2 * k, 0, Math.PI * 2); ctx.fill(); } }
-  if (L.hairStyle === 'twists') { ctx.fillStyle = '#2a1e16'; for (let i = 0; i < 6; i++) { const a = Math.PI * (1.05 + i * 0.16); ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.95, 3.2 * k, 0, Math.PI * 2); ctx.fill(); } }
+  if (L.hairStyle === 'twists') { for (let i = 0; i < 6; i++) { ctx.fillStyle = L.hair[(i + 1) % L.hair.length]; const a = Math.PI * (1.05 + i * 0.16); ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.95, 3.2 * k, 0, Math.PI * 2); ctx.fill(); } }
   // eye + brow
   ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(r * 0.48, -r * 0.12, r * 0.2, r * 0.17, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = OUT; ctx.beginPath(); ctx.arc(r * 0.55, -r * 0.1, r * 0.1, 0, Math.PI * 2); ctx.fill();
