@@ -142,7 +142,12 @@ export async function creditSparks(playerId: string, delta: number, reason: stri
     p_delta: Math.round(delta),
     p_ref: reference ?? null,
   });
-  if (error) throw error;
+  if (error) {
+    if (/daily game reward limit/i.test(error.message ?? '')) {
+      throw new Error("You hit the 1,500 game sparks max for the last 24 hours, so this match didn't add sparks. Room opens back up as your games from the last 24 hours roll off. You can still play for fun, or earn on the Live Map.");
+    }
+    throw error;
+  }
 }
 
 export type Subscription = {
