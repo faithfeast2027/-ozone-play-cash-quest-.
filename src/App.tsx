@@ -75,6 +75,7 @@ import TempleMarioRun from '@/components/TempleMarioRun';
 import FloppyAngryBird from '@/components/FloppyAngryBird';
 import SplashRush, { SPLASH_RUSH_PUBLIC } from '@/components/SplashRush';
 import FeaturedGamesCards from '@/components/FeaturedGames';
+import OzoneOrb from '@/components/OzoneOrb';
 import TalkingBuddy from '@/components/TalkingBuddy';
 import { loadCustom, saveCustom, photoToSticker, CUSTOM_EVENT } from '@/lib/customBuddy';
 import Landing from '@/components/Landing';
@@ -641,6 +642,7 @@ function App() {
           <div className="hero-card">
             <div className="hero-copy"><div className="live-pill"><span /> CITY DROP SCAN</div><h2>Your city is<br /><strong>calling.</strong></h2><p>Scan nearby cafes, markets, shops, and restaurants for live drops you can visit.</p><button className="primary-button" onClick={openMap}>Open live map <ArrowUpRight size={16} /></button></div>
             <img className="mascot-image" src="/assets/Gemini_Generated_Image__(1).jpg" alt="Ozone Play mascot holding a signal orb" />
+            <OzoneOrb />
             <div className="hero-stats"><span><strong>05</strong><small>active drops</small></span><span><strong>0.8<small>mi</small></strong><small>search radius</small></span></div>
           </div>
 
