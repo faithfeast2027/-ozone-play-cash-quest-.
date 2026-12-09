@@ -3,7 +3,7 @@ import { Waves, Sparkles, Trophy, Timer, ChevronLeft, ChevronRight } from 'lucid
 import { creditSparks, fetchWallet, getOrCreatePlayerId } from '@/lib/supabase';
 import type { Character } from '@/components/SparkRunGame';
 import GameShell, { type Phase, type RunResult } from '@/components/GameShell';
-import { Particles, Popups, Shake, fitCanvas, startLoop, loadImage, drawAvatar, drawGem, roundRect, clamp, lerp, prefersReducedMotion, ROUNDED } from '@/lib/juice';
+import { Particles, Popups, Shake, startLoop, loadImage, drawAvatar, drawGem, roundRect, clamp, lerp, prefersReducedMotion, ROUNDED } from '@/lib/juice';
 import { sfx, haptic } from '@/lib/sfx';
 import { reportGameResult } from '@/lib/progress';
 
@@ -29,11 +29,22 @@ const BEST_KEY = 'splash_rush_best';
 const REASON = 'splash_rush';
 const REWARD_CAP = 150; // must match the server cap for 'splash_rush'
 const SEG = 200;
+// Phone-friendly canvas fit: ignores CSS transforms and caps pixel density at 1.5x so older phones stay smooth.
+function fitLite(canvas: HTMLCanvasElement) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
+  const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+  if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
+  const ctx = canvas.getContext('2d')!;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w, h, dpr };
+}
+
 const ROAD_W = 1000; // slide half-width (world units)
 const CAM_H = 1100;
 const CAM_DEPTH = 1 / Math.tan((100 / 2) * Math.PI / 180);
 const PLAYER_Z = CAM_H * CAM_DEPTH; // player sits this far ahead of the camera
-const DRAW = 110;
+const DRAW = 72; // slide segments drawn per frame (lower = smoother on older phones)
 const HZ = 0.4; // horizon height (fraction of canvas)
 const MAX = SEG * 30; // top speed: 30 segments/s
 const CENTRI = 0.15;
@@ -172,8 +183,8 @@ export default function SplashRush({ character, onClose, onWalletUpdate }: Props
       parts.burst(x, y, '#5fd4ff', big ? 22 : 8, big ? 300 : 160, { gravity: 520 });
     };
 
-    let stage = fitCanvas(canvas);
-    const onResize = () => { stage = fitCanvas(canvas); };
+    let stage = fitLite(canvas);
+    const onResize = () => { stage = fitLite(canvas); };
     window.addEventListener('resize', onResize);
 
     const project = (p: Proj, wx: number, wy: number, wz: number, camX: number, camY: number, camZ: number, w: number, h: number) => {
@@ -211,7 +222,7 @@ export default function SplashRush({ character, onClose, onWalletUpdate }: Props
     };
 
     const stop = startLoop((rawDt) => {
-      stage = fitCanvas(canvas); // refit every frame: keeps size + scale right if the phone resizes or resets the canvas
+      stage = fitLite(canvas); // refit every frame: keeps size + scale right if the phone resizes or resets the canvas
       const { ctx, w, h } = stage;
       const slow = finishing > 0 ? 0.35 : 1;
       const dt = rawDt * slow;
