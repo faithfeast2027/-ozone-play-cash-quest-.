@@ -1,0 +1,67 @@
+/* Ask the Ozone Orb — hotspot on the home hero mascot + the fortune sheet.
+   Theme colors come from --orb-* vars, set per theme below. */
+.app-shell, .auth-shell {
+  --orb-a: #4ee6ff; --orb-b: #8b5cff; --orb-c: #b6ff5c; --orb-deep: #0b0f2a;
+  --orb-sheet-bg: rgba(10, 14, 32, .96); --orb-sheet-line: rgba(120, 200, 255, .28); --orb-text: #eef6ff; --orb-muted: #a9b8d6;
+  --orb-input-bg: rgba(255, 255, 255, .06); --orb-tri: #2a3cff;
+}
+.theme-white { --orb-a: #3b6bff; --orb-b: #8a3dff; --orb-c: #ff7a59; --orb-deep: #12124a; --orb-sheet-bg: rgba(255, 255, 255, .98); --orb-sheet-line: #d8dcf3; --orb-text: #141a3a; --orb-muted: #4a5375; --orb-input-bg: #f2f4ff; --orb-tri: #3b3bff; }
+.theme-red { --orb-a: #ff5a3c; --orb-b: #ffb020; --orb-c: #ffe07a; --orb-deep: #1c0604; --orb-sheet-bg: rgba(34, 11, 8, .97); --orb-sheet-line: rgba(255, 130, 80, .35); --orb-text: #fff1ea; --orb-muted: #e0b4a4; --orb-input-bg: rgba(255, 140, 90, .08); --orb-tri: #c2250f; }
+.theme-pink { --orb-a: #ff4f9a; --orb-b: #ffc2db; --orb-c: #b67bff; --orb-deep: #1d0816; --orb-sheet-bg: rgba(43, 15, 34, .97); --orb-sheet-line: rgba(255, 143, 189, .4); --orb-text: #fff0f7; --orb-muted: #e3b0c8; --orb-input-bg: rgba(255, 143, 189, .08); --orb-tri: #c2186b; }
+
+/* ---- hotspot over the mascot image (same box as .mascot-image) ---- */
+.orb-hotspot { position: absolute; right: 26px; bottom: 0; width: 126px; height: 190px; z-index: 3; padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer; border-radius: 65px 65px 0 0; -webkit-tap-highlight-color: transparent; }
+.orb-hotspot:focus-visible { outline: 2px solid var(--orb-a); outline-offset: 2px; }
+.orb-hotspot-ring { position: absolute; left: 0; top: 84px; width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--orb-a); box-shadow: 0 0 14px var(--orb-a), inset 0 0 10px var(--orb-a); animation: orb-pulse 1.8s ease-in-out infinite; pointer-events: none; }
+.orb-hotspot-hint { position: absolute; left: -16px; top: 56px; padding: 3px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 700; letter-spacing: .02em; white-space: nowrap; color: #fff; background: linear-gradient(135deg, var(--orb-a), var(--orb-b)); box-shadow: 0 4px 14px -4px var(--orb-a); pointer-events: none; animation: orb-bob 2.4s ease-in-out infinite; }
+.theme-white .orb-hotspot-hint { color: #fff; }
+.theme-red .orb-hotspot-hint, .theme-pink .orb-hotspot-hint { color: #2a0618; }
+@keyframes orb-pulse { 0%, 100% { transform: scale(.9); opacity: .55; } 50% { transform: scale(1.12); opacity: 1; } }
+@keyframes orb-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+
+/* ---- sheet ---- */
+.orb-backdrop { position: fixed; inset: 0; z-index: 120; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, .55); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); animation: orb-fade .2s ease-out; }
+.orb-sheet { position: relative; box-sizing: border-box; width: min(480px, 100%); max-height: 92vh; overflow-y: auto; padding: 22px 20px calc(22px + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; background: var(--orb-sheet-bg); border: 1px solid var(--orb-sheet-line); border-bottom: 0; color: var(--orb-text); text-align: center; box-shadow: 0 -20px 60px -20px var(--orb-a); animation: orb-up .28s cubic-bezier(.2, .9, .3, 1.2); }
+@media (min-width: 700px) { .orb-backdrop { align-items: center; } .orb-sheet { border-radius: 26px; border-bottom: 1px solid var(--orb-sheet-line); } }
+.orb-close { position: absolute; right: 14px; top: 14px; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--orb-sheet-line); background: var(--orb-input-bg); color: var(--orb-text); font-size: 14px; cursor: pointer; }
+.orb-eyebrow { margin: 0 0 4px; color: var(--orb-a) !important; }
+.orb-title { margin: 0; font-size: 24px; color: var(--orb-text) !important; }
+.orb-sub { margin: 6px 0 14px; color: var(--orb-muted); font-size: 14px; }
+
+.orb-ball { position: relative; display: block; width: 230px; height: 230px; margin: 4px auto 18px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; overflow: hidden; -webkit-tap-highlight-color: transparent;
+  background: radial-gradient(circle at 34% 28%, rgba(255,255,255,.55), transparent 18%), radial-gradient(circle at 50% 55%, var(--orb-b), var(--orb-deep) 62%, #000 100%);
+  box-shadow: 0 0 40px -4px var(--orb-a), 0 0 90px -20px var(--orb-b), inset 0 -18px 40px rgba(0,0,0,.6), inset 0 10px 30px rgba(255,255,255,.12); }
+.orb-core { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; clip-path: circle(50% at 50% 50%); pointer-events: none; }
+.orb-swirl { position: absolute; inset: -20%; background: conic-gradient(from 0deg, transparent, var(--orb-a) 15%, transparent 30%, var(--orb-c) 48%, transparent 62%, var(--orb-b) 80%, transparent); opacity: .35; filter: blur(14px); animation: orb-spin 9s linear infinite; mix-blend-mode: screen; }
+.orb-shine { position: absolute; left: 20%; top: 9%; width: 34%; height: 18%; border-radius: 50%; background: linear-gradient(180deg, rgba(255,255,255,.7), rgba(255,255,255,0)); transform: rotate(-24deg); pointer-events: none; }
+.orb-window { position: absolute; left: 50%; top: 50%; width: 142px; height: 142px; margin: -71px 0 0 -71px; border-radius: 50%; background: radial-gradient(circle, #070a1c 55%, #000 100%); box-shadow: inset 0 0 18px rgba(0,0,0,.9), 0 0 0 3px rgba(255,255,255,.08); display: grid; place-items: center; }
+.orb-tri { position: relative; width: 128px; height: 110px; display: grid; place-items: center; clip-path: polygon(50% 100%, 0 0, 100% 0); background: linear-gradient(180deg, var(--orb-tri), color-mix(in srgb, var(--orb-tri) 55%, #000)); opacity: .25; transition: opacity .6s ease, transform .6s ease; transform: scale(.85); }
+.orb-tri.kind-yes { background: linear-gradient(180deg, #2fbf71, #0f6a3a); }
+.orb-tri.kind-maybe { background: linear-gradient(180deg, #d9a21b, #7a5205); }
+.orb-tri.kind-no { background: linear-gradient(180deg, #e2453a, #7d140e); }
+.orb-ball.is-answer .orb-tri { opacity: 1; transform: scale(1); }
+.orb-answer { display: block; width: 78px; margin-top: -38px; color: #fff; font-size: 12px; line-height: 1.18; font-weight: 800; letter-spacing: .01em; overflow-wrap: anywhere; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.orb-ball:not(.is-answer) .orb-answer { font-size: 26px; opacity: .8; margin-top: -26px; }
+.orb-ball.is-shaking { animation: orb-shake .5s ease-in-out 3; }
+.orb-ball.is-shaking .orb-swirl { animation-duration: .7s; opacity: .7; }
+.orb-ball.is-shaking .orb-tri { opacity: 0; }
+.orb-ball.is-thinking-calm .orb-tri { opacity: 0; }
+
+.orb-ask { display: flex; gap: 8px; }
+.orb-input { flex: 1; min-width: 0; box-sizing: border-box; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--orb-sheet-line); background: var(--orb-input-bg); color: var(--orb-text); font: inherit; font-size: 15px; }
+.orb-input::placeholder { color: var(--orb-muted); }
+.orb-input:focus { outline: 2px solid var(--orb-a); outline-offset: 1px; }
+.orb-go { flex: none; padding: 0 18px; border-radius: 14px; }
+.orb-nudge { margin: 10px 0 0; font-size: 12.5px; color: var(--orb-muted); }
+.orb-motion { margin-top: 10px; padding: 7px 12px; border-radius: 99px; border: 1px dashed var(--orb-sheet-line); background: transparent; color: var(--orb-muted); font: inherit; font-size: 12.5px; cursor: pointer; }
+.orb-foot { margin: 14px 0 0; font-size: 11.5px; color: var(--orb-muted); opacity: .9; }
+
+@keyframes orb-spin { to { transform: rotate(360deg); } }
+@keyframes orb-shake { 0%, 100% { transform: translate(0, 0) rotate(0); } 20% { transform: translate(-9px, 3px) rotate(-5deg); } 40% { transform: translate(8px, -4px) rotate(4deg); } 60% { transform: translate(-6px, -2px) rotate(-3deg); } 80% { transform: translate(5px, 3px) rotate(2deg); } }
+@keyframes orb-fade { from { opacity: 0; } }
+@keyframes orb-up { from { transform: translateY(40px); opacity: 0; } }
+
+/* reduced motion / battery saver */
+@media (prefers-reduced-motion: reduce) { .orb-hotspot-ring, .orb-hotspot-hint, .orb-swirl, .orb-ball.is-shaking, .orb-sheet, .orb-backdrop { animation: none !important; } }
+.a11y-reduce .orb-hotspot-ring, .a11y-reduce .orb-hotspot-hint, .a11y-reduce .orb-swirl, .a11y-reduce .orb-ball.is-shaking, .a11y-reduce .orb-sheet, .a11y-reduce .orb-backdrop,
+.perf-saver .orb-hotspot-ring, .perf-saver .orb-swirl { animation: none !important; }
