@@ -211,6 +211,7 @@ export default function SplashRush({ character, onClose, onWalletUpdate }: Props
     };
 
     const stop = startLoop((rawDt) => {
+      stage = fitCanvas(canvas); // refit every frame: keeps size + scale right if the phone resizes or resets the canvas
       const { ctx, w, h } = stage;
       const slow = finishing > 0 ? 0.35 : 1;
       const dt = rawDt * slow;
@@ -511,12 +512,12 @@ export default function SplashRush({ character, onClose, onWalletUpdate }: Props
         <span className="hud-chip"><Timer size={14} /> {hud.time}s</span>
       </>}
       controls={<>
-        <button className="arcade-pad" onPointerDown={(e) => { e.preventDefault(); hold('left', true); }} onPointerUp={() => hold('left', false)} onPointerLeave={() => hold('left', false)} onPointerCancel={() => hold('left', false)} aria-label="Steer left"><ChevronLeft size={22} /></button>
-        <button className="arcade-pad" onPointerDown={(e) => { e.preventDefault(); hold('right', true); }} onPointerUp={() => hold('right', false)} onPointerLeave={() => hold('right', false)} onPointerCancel={() => hold('right', false)} aria-label="Steer right"><ChevronRight size={22} /></button>
+        <button className="arcade-pad" onContextMenu={(e) => e.preventDefault()} onPointerDown={(e) => { e.preventDefault(); hold('left', true); }} onPointerUp={() => hold('left', false)} onPointerLeave={() => hold('left', false)} onPointerCancel={() => hold('left', false)} aria-label="Steer left"><ChevronLeft size={22} /></button>
+        <button className="arcade-pad" onContextMenu={(e) => e.preventDefault()} onPointerDown={(e) => { e.preventDefault(); hold('right', true); }} onPointerUp={() => hold('right', false)} onPointerLeave={() => hold('right', false)} onPointerCancel={() => hold('right', false)} aria-label="Steer right"><ChevronRight size={22} /></button>
       </>}
       footnote="Drag, arrow keys / A-D or the pads · gems + podium earn play sparks"
     >
-      <canvas ref={canvasRef} className="arcade-canvas" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} />
+      <canvas ref={canvasRef} className="arcade-canvas" onContextMenu={(e) => e.preventDefault()} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} />
     </GameShell>
   );
 }
