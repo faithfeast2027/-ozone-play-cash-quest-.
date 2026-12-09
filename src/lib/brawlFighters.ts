@@ -4,7 +4,7 @@
 
 export type FighterId = 'ozone' | 'oziion' | 'nyco' | 'peach';
 export type SpecialKind = 'orb' | 'dash' | 'wave' | 'spin';
-export type HairStyle = 'dreads' | 'crown' | 'twists' | 'puffs';
+export type HairStyle = 'dreads' | 'crown' | 'twists' | 'puffs' | 'braids';
 
 export type FighterDef = {
   id: FighterId;
@@ -21,7 +21,7 @@ export type FighterDef = {
     top: string; topHi: string; trim: string;
     pants: string; shoes: string; shoeAccent: string;
     hair: string[]; hairStyle: HairStyle; beard?: boolean;
-    chain?: boolean; orb?: boolean; headphones?: boolean; hoops?: boolean; stripes?: boolean; puffer?: boolean; hood?: boolean;
+    chain?: boolean; orb?: boolean; headphones?: boolean; hoops?: boolean; stripes?: boolean; puffer?: boolean; hood?: boolean; camo?: boolean; backpack?: string;
     aura: string;
   };
 };
@@ -46,10 +46,10 @@ export const ROSTER: FighterDef[] = [
     look: { skin: '#5a3825', skinDark: '#432819', top: '#5b2a86', topHi: '#7438ab', trim: '#f5c542', pants: '#1d2238', shoes: '#f5c542', shoeAccent: '#1d2238', hair: ['#ff2a2a', '#c4161c'], hairStyle: 'twists', beard: true, headphones: true, hood: true, aura: '#b98cff' },
   },
   {
-    id: 'peach', name: 'Kirichaaa', tag: 'Georgia speed. Kicks for days.', style: 'Speed kicker',
+    id: 'peach', name: 'Kirichaaa', tag: 'Young rapper. Blonde-tip locs. Kicks for days.', style: 'Speed kicker',
     speed: 1.2, power: 0.88, hp: 95,
     special: { kind: 'spin', name: 'Kirichaaa Whirl' }, ultra: 'Georgia Heat',
-    look: { skin: '#a86b45', skinDark: '#87532f', top: '#ff8a4c', topHi: '#ffa877', trim: '#ffffff', pants: '#ff8a4c', shoes: '#ffffff', shoeAccent: '#ff5c8a', hair: ['#1a1210'], hairStyle: 'puffs', hoops: true, stripes: true, aura: '#ff9b5c' },
+    look: { skin: '#b07a52', skinDark: '#8e5d3b', top: '#4a5560', topHi: '#66727e', trim: '#c9ccd1', pants: '#6b7350', shoes: '#ffffff', shoeAccent: '#ff7a2e', hair: ['#1a1210', '#f2cf6b'], hairStyle: 'braids', puffer: true, hood: true, camo: true, backpack: '#1f8a4c', aura: '#ff9b5c' },
   },
 ];
 export const fighterById = (id: string) => ROSTER.find((f) => f.id === id) ?? ROSTER[0];
@@ -153,6 +153,10 @@ function shoe(ctx: CanvasRenderingContext2D, foot: V, shinAbs: number, f: number
 export type DrawOpts = { flash?: number; aura?: number; t: number; boss?: boolean; shield?: number; power?: number; holdOrb?: boolean };
 
 /** Draws a full-body fighter from a world skeleton. `S` maps world -> screen, `k` is the world->px scale. */
+function bpRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
 export function drawFighter(ctx: CanvasRenderingContext2D, def: FighterDef, sk: Skel, S: ToScreen, k: number, o: DrawOpts) {
   const L = def.look; const f = sk.f;
   const s = (v: V) => S(v);
@@ -175,6 +179,21 @@ export function drawFighter(ctx: CanvasRenderingContext2D, def: FighterDef, sk: 
   if (L.orb && o.holdOrb) drawOrb(ctx, haB.x, haB.y - 9 * k, 9 * k, o.t);
   // torso (tapered quad)
   const tx = neck.x - hip.x, ty = neck.y - hip.y; const tl = Math.hypot(tx, ty) || 1; const nx = -ty / tl, ny = tx / tl;
+  if (L.backpack) {
+    // green chevron-print designer backpack, worn on the back (behind the torso)
+    const sd = nx * f > 0 ? -1 : 1;
+    const cxp = hip.x + tx * 0.55 + nx * sd * 17 * k, cyp = hip.y + ty * 0.55 + ny * sd * 17 * k;
+    const ang = Math.atan2(ty, tx) + Math.PI / 2;
+    ctx.save(); ctx.translate(cxp, cyp); ctx.rotate(ang);
+    const bw = 14 * k, bh = 36 * k;
+    ctx.fillStyle = OUT; bpRect(ctx, -bw / 2 - 2 * k, -bh / 2 - 2 * k, bw + 4 * k, bh + 4 * k, 6 * k); ctx.fill();
+    ctx.fillStyle = L.backpack; bpRect(ctx, -bw / 2, -bh / 2, bw, bh, 5 * k); ctx.fill();
+    ctx.save(); ctx.clip(); ctx.strokeStyle = shade(L.backpack, 0.35); ctx.lineWidth = 1.1 * k;
+    for (let yy = -bh / 2; yy < bh / 2 + 4 * k; yy += 4 * k) { ctx.beginPath(); for (let xx = -bw / 2 - 4 * k; xx <= bw / 2 + 4 * k; xx += 4 * k) { ctx.lineTo(xx, yy + (((xx / (4 * k)) | 0) % 2 ? 2 * k : 0)); } ctx.stroke(); }
+    ctx.restore();
+    ctx.strokeStyle = '#e9e2cf'; ctx.lineWidth = 1.6 * k; ctx.beginPath(); ctx.moveTo(-bw / 2 + 2 * k, -bh * 0.18); ctx.lineTo(bw / 2 - 2 * k, -bh * 0.18); ctx.stroke();
+    ctx.restore();
+  }
   const hw = 13 * k, sw = (L.puffer ? 19 : 17) * k;
   const quad = [{ x: hip.x + nx * hw, y: hip.y + ny * hw }, { x: neck.x + nx * sw, y: neck.y + ny * sw }, { x: neck.x - nx * sw, y: neck.y - ny * sw }, { x: hip.x - nx * hw, y: hip.y - ny * hw }];
   ctx.lineJoin = 'round'; ctx.beginPath(); quad.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath();
@@ -192,7 +211,9 @@ export function drawFighter(ctx: CanvasRenderingContext2D, def: FighterDef, sk: 
   // belt line
   { const a = along(0.04, -13), b = along(0.04, 13); ctx.strokeStyle = shade(L.pants, -0.3); ctx.lineWidth = 3 * k; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
   // front leg
-  limb(ctx, [hip, knF, ftF], 14.5, L.pants, k); shoe(ctx, ftF, sk.shinF, f, k, L);
+  limb(ctx, [hip, knF, ftF], 14.5, L.pants, k);
+  if (L.camo) { const cs = [shade(L.pants, -0.35), shade(L.pants, 0.25), '#3d3a2a']; [[hip, knF], [knF, ftF]].forEach(([a, b], si) => { for (let j = 0; j < 4; j++) { const u = 0.15 + j * 0.22; const px = a.x + (b.x - a.x) * u + ((j % 2) ? 3 : -3) * k, py = a.y + (b.y - a.y) * u; ctx.fillStyle = cs[(j + si) % 3]; ctx.beginPath(); ctx.ellipse(px, py, 4.2 * k, 2.6 * k, (j + si) * 0.9, 0, Math.PI * 2); ctx.fill(); } }); }
+  shoe(ctx, ftF, sk.shinF, f, k, L);
   // neck + head
   limb(ctx, [neck, { x: neck.x + (head.x - neck.x) * 0.45, y: neck.y + (head.y - neck.y) * 0.45 }], 9, L.skinDark, k);
   drawHead(ctx, def, head, sk.headAng, f, k, o.t, sk.rot);
@@ -222,6 +243,23 @@ function drawHead(ctx: CanvasRenderingContext2D, def: FighterDef, c: V, ang: num
       ctx.strokeStyle = L.hair[i % L.hair.length]; ctx.lineWidth = 5.4 * k; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(sx - 14 * k, sy + len * 0.35, ex, ey); ctx.stroke();
     }
   }
+  if (L.hairStyle === 'braids') {
+    // locs pulled back, dark roots, blonde ends
+    for (let i = 0; i < 8; i++) {
+      const a = Math.PI * (1.0 + (i / 7) * 0.85);
+      const sx = Math.cos(a) * r * 0.9, sy = Math.sin(a) * r * 0.9;
+      const sway = Math.sin(t * 5 + i) * 2.5 * k;
+      const len = (28 + (i % 3) * 5) * k;
+      const ex = sx - (12 + i * 1.2) * k + sway, ey = sy + len;
+      const cx = sx - 12 * k, cy = sy + len * 0.35;
+      const mx = (sx + 2 * cx + ex) / 4, my = (sy + 2 * cy + ey) / 4; // ~midpoint on curve
+      const qx = sx + (cx - sx) * 0.5, qy = sy + (cy - sy) * 0.5;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = OUT; ctx.lineWidth = 7.4 * k; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(cx, cy, ex, ey); ctx.stroke();
+      ctx.strokeStyle = L.hair[0]; ctx.lineWidth = 5 * k; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(qx, qy, mx, my); ctx.stroke();
+      ctx.strokeStyle = L.hair[1] ?? '#f2cf6b'; ctx.lineWidth = 5 * k; ctx.beginPath(); ctx.moveTo(mx, my); ctx.quadraticCurveTo((cx + ex) / 2, (cy + ey) / 2, ex, ey); ctx.stroke();
+    }
+  }
   if (L.hairStyle === 'puffs') { [[-r * 0.55, -r * 1.05, r * 0.62], [-r * 1.0, -r * 0.45, r * 0.55]].forEach(([x, y, rr]) => { ctx.fillStyle = OUT; ctx.beginPath(); ctx.arc(x, y, rr + 2 * k, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = L.hair[0]; ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill(); }); }
   // face
   ctx.fillStyle = OUT; ctx.beginPath(); ctx.arc(0, 0, r + 2 * k, 0, Math.PI * 2); ctx.fill();
@@ -232,6 +270,7 @@ function drawHead(ctx: CanvasRenderingContext2D, def: FighterDef, c: V, ang: num
   ctx.fillStyle = L.hairStyle === 'twists' || L.hairStyle === 'puffs' ? L.hair[0] : L.hair[0];
   ctx.beginPath(); ctx.arc(0, 0, r * 1.02, Math.PI * 1.02, Math.PI * 1.95); ctx.quadraticCurveTo(r * 0.2, -r * 0.45, -r * 0.9, -r * 0.05); ctx.closePath(); ctx.fill();
   if (L.hairStyle === 'dreads' || L.hairStyle === 'crown') { for (let i = 0; i < 6; i++) { const a = Math.PI * (1.08 + i * 0.15); ctx.fillStyle = L.hair[(i + 1) % L.hair.length]; ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.86, Math.sin(a) * r * 0.86, 4.2 * k, 0, Math.PI * 2); ctx.fill(); } }
+  if (L.hairStyle === 'braids') { ctx.strokeStyle = '#4a3a2c'; ctx.lineWidth = 1.3 * k; for (let i = 0; i < 4; i++) { const yy = -r * (0.25 + i * 0.2); ctx.beginPath(); ctx.moveTo(r * 0.55 - i * r * 0.05, yy - r * 0.15); ctx.quadraticCurveTo(0, yy - r * 0.3, -r * 0.85, yy + r * 0.2); ctx.stroke(); } }
   if (L.hairStyle === 'twists') { for (let i = 0; i < 6; i++) { ctx.fillStyle = L.hair[(i + 1) % L.hair.length]; const a = Math.PI * (1.05 + i * 0.16); ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.95, 3.2 * k, 0, Math.PI * 2); ctx.fill(); } }
   // eye + brow
   ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(r * 0.48, -r * 0.12, r * 0.2, r * 0.17, 0, 0, Math.PI * 2); ctx.fill();
