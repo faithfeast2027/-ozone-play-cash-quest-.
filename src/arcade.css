@@ -125,6 +125,7 @@
 .arc-nyc { --accent: #8bb8ff; --accent2: #c98ad4; }
 .arc-mancala { --accent: #ffd34d; --accent2: #8bd1d4; }
 .arc-drunk { --accent: #c98ad4; --accent2: #ff8fb8; }
+.arc-splash { --accent: #5fd4ff; --accent2: #ffd34d; }
 .arcade-head { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .arcade-title { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .arcade-title p { margin: 0; font: 800 9px var(--rounded); letter-spacing: .2em; color: var(--accent); opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -220,6 +221,8 @@
 .temple-card { --card-accent: rgba(255,195,92,.45); }
 .floppy-card { --card-accent: rgba(255,143,107,.4); }
 .walk-card { --card-accent: rgba(185,241,123,.4); }
+.splash-card { --card-accent: rgba(95,212,255,.45); }
+.splash-card .quest-meta span:first-child { color: #5fd4ff; }
 .quest-card { isolation: isolate; }
 .large-quest.ready { border-color: rgba(185,241,123,.5); box-shadow: 0 0 30px -8px rgba(185,241,123,.5); }
 
