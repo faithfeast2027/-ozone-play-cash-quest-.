@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { locationHelp, type GeoErrCode } from '../lib/geoHelp';
 import maplibregl, { type GeoJSONSource, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { X, Crosshair, Layers, MapPin, Sparkles, Loader2, Home, Footprints, ScanEye } from 'lucide-react';
+import { X, Crosshair, Layers, MapPin, Sparkles, Loader2, Home, Footprints, ScanEye, Search } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { tryEggAfterCheckIn, TIER_INFO } from '@/lib/hatchery';
 import { reportGameResult } from '@/lib/progress';
@@ -13,6 +13,8 @@ import { LiveMapExtras } from '@/components/NightHunt';
 import ARDrops, { requestOrientationPermission, type ARFix, type CollectResult } from '@/components/ARDrops';
 import { GoldenBountyMapLayer } from '@/components/GoldenBounty';
 import GhostRaces from '@/components/GhostRaces';
+import { ZIP_SEARCH_PUBLIC, ZipSearchBox, ExploreBanner } from '@/components/ZipSearch';
+import type { MapPlace } from '@/lib/placeSearch';
 
 const CELL = 0.0005; // ~55 m grid
 const PLOT_PRICE = 500;
@@ -81,6 +83,11 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
   const [ghostsOpen, setGhostsOpen] = useState(false);
   const fixRef = useRef<Fix | null>(null);
   fixRef.current = fix;
+  // ZIP browsing only moves the camera, never `fix`. Buying plots works anywhere (unchanged); check-ins/rewards keep using the real GPS fix.
+  const [zipOpen, setZipOpen] = useState(false);
+  const [explore, setExplore] = useState<MapPlace | null>(null);
+  const exploringRef = useRef(false);
+  exploringRef.current = !!explore;
 
   useEffect(() => { supabase.auth.getUser().then(({ data }) => setUserId(data.user?.id ?? null)); }, []);
   const refreshLand = useCallback(() => { if (userId) fetchLandStats(userId).then(setLand).catch(() => {}); }, [userId]);
@@ -200,6 +207,7 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
         } else meMarker.current.setLngLat([f.lng, f.lat]);
         if (first) {
           first = false;
+          if (exploringRef.current) return; // don't yank someone who is browsing a ZIP
           map.flyTo({ center: [f.lng, f.lat], zoom: 17.5, pitch: 55, duration: 1800 });
           const c = cellOf(f.lat, f.lng); selectedRef.current = c; setSelected(c); renderLayers();
         }
@@ -210,10 +218,17 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
   };
 
   const recenter = () => {
+    setExplore(null); setZipOpen(false);
     const f = fixRef.current;
     if (!f) { startLocation(); return; }
     mapRef.current?.flyTo({ center: [f.lng, f.lat], zoom: 17.5, pitch: 55 });
     const c = cellOf(f.lat, f.lng); selectedRef.current = c; setSelected(c); renderLayers();
+  };
+
+  const exploreZip = (p: MapPlace) => {
+    setZipOpen(false); setExplore(p);
+    selectedRef.current = null; setSelected(null); renderLayers();
+    mapRef.current?.flyTo({ center: [p.lng, p.lat], zoom: p.zoom, pitch: 45, duration: 2400, essential: true });
   };
 
   const selKey = selected ? keyOf(selected) : null;
@@ -279,13 +294,16 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
         <button style={btn} onClick={onClose}><X size={15} /> Close</button>
         <button style={btn} onClick={() => setStyle(style === 'sat' ? '3d' : 'sat')}><Layers size={15} /> {style === 'sat' ? '3D city' : 'Satellite'}</button>
         <button style={btn} onClick={recenter}><Crosshair size={15} /> Me</button>
+        {ZIP_SEARCH_PUBLIC && <button style={btn} onClick={() => setZipOpen((o) => !o)} aria-expanded={zipOpen}><Search size={15} /> Search</button>}
         <button style={{ ...btn, color: '#d7b8ff', borderColor: '#b07cff88' }} onClick={openAR}><ScanEye size={15} /> AR</button>
         <button style={{ ...btn, color: '#e6dcff', borderColor: '#b07bff88' }} onClick={() => setGhostsOpen(true)}>👻 Ghosts</button>
         <span style={{ ...btn, color: '#b9f17b' }}><Sparkles size={14} /> {sparkBalance.toLocaleString()}</span>
         {userId && <LandChip stats={land} onOpen={() => { refreshLand(); setLandOpen(true); }} />}
+        {ZIP_SEARCH_PUBLIC && zipOpen && <ZipSearchBox onFound={exploreZip} onClose={() => setZipOpen(false)} />}
+        {ZIP_SEARCH_PUBLIC && explore && !zipOpen && <ExploreBanner place={explore} onBack={recenter} />}
       </div>
 
-      {locState !== 'on' && (
+      {locState !== 'on' && !zipOpen && !explore && (
         <div style={{ position: 'absolute', left: 14, right: 14, top: 70, zIndex: 3, padding: 18, borderRadius: 18, background: '#10191ef2', border: '1px solid #34444a', color: '#e8f3ea' }}>
           <p style={{ margin: 0, font: "600 10px 'DM Mono', monospace", letterSpacing: '.12em', color: '#b9f17b' }}>LIVE MAP</p>
           <h3 style={{ margin: '8px 0 6px', fontSize: 20 }}>{locState === 'denied' ? 'Location is off' : 'See what’s around you'}</h3>
@@ -297,6 +315,7 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
           <button className="primary-button" onClick={startLocation} disabled={locState === 'locating'}>
             {locState === 'locating' ? <Loader2 className="spin" size={15} /> : <MapPin size={15} />} {locState === 'denied' ? 'Try again' : 'Allow location'}
           </button>
+          {ZIP_SEARCH_PUBLIC && <button style={{ ...btn, marginTop: 10 }} onClick={() => setZipOpen(true)}><Search size={15} /> Explore a ZIP or city</button>}
         </div>
       )}
 
