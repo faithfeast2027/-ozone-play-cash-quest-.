@@ -38,7 +38,7 @@ async function zip(zip: string, timeoutMs: number): Promise<PlaceResult> {
   const lat = Number(p?.latitude), lng = Number(p?.longitude);
   if (!p || !okCoord(lat, lng)) return { ok: false, reason: 'notfound' };
   const detail = [p['place name'], p['state abbreviation']].filter(Boolean).join(', ');
-  return { ok: true, place: { label: zip, detail, lat, lng, zoom: 14.5, zip } };
+  return { ok: true, place: { label: zip, detail, lat, lng, zoom: 13.5, zip } };
 }
 
 const ZOOM_BY_TYPE: Record<string, number> = { country: 5, state: 7, region: 7, county: 10, city: 12.5, town: 13.5, district: 14, locality: 14, suburb: 14, village: 14.5, neighbourhood: 15 };

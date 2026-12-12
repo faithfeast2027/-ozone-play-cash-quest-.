@@ -97,7 +97,9 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
 
   const renderLayers = useCallback(() => {
     const map = mapRef.current;
-    if (!map || !map.isStyleLoaded()) return;
+    // Don't wait for isStyleLoaded(): it stays false while map tiles are still loading (e.g. right after a ZIP fly-to),
+    // which used to skip drawing other players' plots. Our sources existing is all we need.
+    if (!map || !map.style || !map.getSource('cells')) return;
     const zoom = map.getZoom();
     const features: GeoJSON.Feature[] = [];
     const seen = new Set<string>();
@@ -123,6 +125,16 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
       if (seen.has(k)) return;
       features.push({ type: 'Feature', properties: { key: k, kind: 'sponsor' }, geometry: { type: 'Polygon', coordinates: cellPolygon(d) } });
     });
+    // Plot markers: owned plots + sponsor drops as glowing dots so everyone can spot them from any zoom (squares are tiny when zoomed out).
+    const dots: GeoJSON.Feature[] = [];
+    plotsRef.current.forEach((p, k) => {
+      dots.push({ type: 'Feature', properties: { key: k, kind: kindOf(k, p), label: p.name && p.name !== 'My plot' ? p.name : (p.owner_name ?? '') }, geometry: { type: 'Point', coordinates: [(p.lng_i + 0.5) * CELL, (p.lat_i + 0.5) * CELL] } });
+    });
+    dropsRef.current.forEach((d, k) => {
+      if (plotsRef.current.has(k)) return;
+      dots.push({ type: 'Feature', properties: { key: k, kind: 'sponsor', label: d.business_name ?? '' }, geometry: { type: 'Point', coordinates: [(d.lng_i + 0.5) * CELL, (d.lat_i + 0.5) * CELL] } });
+    });
+    (map.getSource('plot-dots') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: dots });
     const sel = selectedRef.current;
     const selFeatures: GeoJSON.Feature[] = sel ? [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: cellPolygon(sel) } }] : [];
     (map.getSource('cells') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features });
@@ -159,6 +171,17 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
       'line-color': ['match', ['get', 'kind'], 'mine', '#d4fa9e', 'owned', '#f2a283', 'boosted', '#fff36b', 'sponsor', '#d7b8ff', '#b9f17b'],
       'line-width': ['match', ['get', 'kind'], 'free', 0.5, 'boosted', 3, 'sponsor', 3, 1.5], 'line-opacity': 0.8,
     } });
+    if (!map.getSource('plot-dots')) map.addSource('plot-dots', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    const dotColor: maplibregl.ExpressionSpecification = ['match', ['get', 'kind'], 'mine', '#b9f17b', 'boosted', '#ffd23f', 'sponsor', '#b07cff', '#ff8a5c'];
+    if (!map.getLayer('plot-dots-glow')) map.addLayer({ id: 'plot-dots-glow', type: 'circle', source: 'plot-dots', maxzoom: 16.5, paint: {
+      'circle-color': dotColor, 'circle-blur': 1, 'circle-opacity': 0.55,
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 6, 10, 10, 14, 16, 16.5, 10],
+    } });
+    if (!map.getLayer('plot-dots')) map.addLayer({ id: 'plot-dots', type: 'circle', source: 'plot-dots', maxzoom: 16.5, paint: {
+      'circle-color': dotColor, 'circle-stroke-color': '#0b1412', 'circle-stroke-width': 1.5,
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 3, 10, 4.5, 14, 6.5, 16.5, 4],
+    } });
+    renderLayers();
     if (!map.getLayer('selected-line')) map.addLayer({ id: 'selected-line', type: 'line', source: 'selected', paint: { 'line-color': '#fff36b', 'line-width': 3 } });
     renderLayers();
   }, [renderLayers]);
@@ -172,6 +195,16 @@ export default function LiveMap({ onClose, onWalletUpdate, sparkBalance, playerI
     map.on('load', () => { addLayers(); loadPlots(); });
     map.on('moveend', () => { loadPlots(); });
     map.on('click', (e) => {
+      if (map.getZoom() < 15.5 && map.getLayer('plot-dots')) {
+        const hit = map.queryRenderedFeatures([[e.point.x - 12, e.point.y - 12], [e.point.x + 12, e.point.y + 12]], { layers: ['plot-dots'] })[0];
+        if (hit && hit.geometry.type === 'Point') {
+          const [lng, lat] = hit.geometry.coordinates as [number, number];
+          map.flyTo({ center: [lng, lat], zoom: 17.5, pitch: 55, duration: 1600 });
+          const c = cellOf(lat, lng);
+          selectedRef.current = c; setSelected(c); setPlotName(''); renderLayers();
+          return;
+        }
+      }
       const c = cellOf(e.lngLat.lat, e.lngLat.lng);
       selectedRef.current = c; setSelected(c); setPlotName(''); renderLayers();
     });
