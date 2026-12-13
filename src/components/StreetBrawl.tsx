@@ -670,6 +670,8 @@ export default function StreetBrawl({ character, onClose, onWalletUpdate }: Prop
         ctx.restore();
       }
       ctx.restore();
+      // results screen: draw a few frames, then pause the arena so phones stay snappy and the buttons respond
+      if (phase === 'over' && time > 0.6) return false;
       return true;
     });
     return () => { stop(); };

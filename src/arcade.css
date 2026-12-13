@@ -249,3 +249,10 @@
 
 /* Splash Rush: no text-select / Copy-Look Up popup on long press */
 .arc-splash, .arc-splash * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+
+/* touch phones: no live blur behind results/ready cards (heavy on iPhone, could swallow taps); no sticky hover zoom */
+@media (hover: none) {
+  .arcade-over, .theme-dark .arcade-over, .theme-pink .arcade-over, .theme-red .arcade-over { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(5, 9, 12, .8); }
+  .arcade-cta:hover { transform: none; }
+  .arcade-over-actions button, .arcade-ready-card button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+}
