@@ -156,11 +156,33 @@ const QUEST_ICONS: Record<QuestIcon, typeof Zap> = { zap: Zap, coins: Coins, bir
 function msUntilMidnight() { const n = new Date(); const m = new Date(n); m.setHours(24, 0, 0, 0); return m.getTime() - n.getTime(); }
 function fmtReset(ms: number) { const h = Math.floor(ms / 3600000); const m = Math.floor((ms % 3600000) / 60000); return h > 0 ? `${h}h ${m}m` : `${m}m`; }
 
+// Password-reset links: Supabase strips the #type=recovery hash on load, so also
+// look for our own ?reset=1 marker and remember it for this tab until the new
+// password is saved. Read at module load, before supabase-js clears the URL.
+const RESET_FLAG = 'ozone-reset-pending';
+function detectRecoveryLink(): boolean {
+  if (typeof window === 'undefined') return false;
+  const hit = /type=recovery/.test(window.location.hash) || new URLSearchParams(window.location.search).get('reset') === '1';
+  try {
+    if (hit) sessionStorage.setItem(RESET_FLAG, '1');
+    return hit || sessionStorage.getItem(RESET_FLAG) === '1';
+  } catch { return hit; }
+}
+// An expired or already-used email link comes back as #error=access_denied&error_code=otp_expired
+// (with or without ?reset=1). Treat any such link error as a link problem, never the landing page.
+const RESET_LINK_ERROR_AT_LOAD = typeof window !== 'undefined' && /(^|[#&?])error_code=|(^|[#&?])error=access_denied/.test(window.location.hash + window.location.search);
+const RECOVERY_AT_LOAD = detectRecoveryLink() || RESET_LINK_ERROR_AT_LOAD;
+function clearRecoveryFlag() {
+  try { sessionStorage.removeItem(RESET_FLAG); } catch { /* ignore */ }
+  if (typeof window !== 'undefined') window.history.replaceState(null, '', '/');
+}
+
 function App() {
   const [session, setSession] = useState<Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session']>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authMode, setAuthMode] = useState<'login' | 'signup' | 'forgot'>('login');
-  const [recovering, setRecovering] = useState(() => typeof window !== 'undefined' && /type=recovery/.test(window.location.hash));
+  const [recovering, setRecovering] = useState(RECOVERY_AT_LOAD);
+  const [resetLinkError, setResetLinkError] = useState(RESET_LINK_ERROR_AT_LOAD);
   const [showAuth, setShowAuth] = useState(false);
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
@@ -435,7 +457,7 @@ function App() {
       setAuthLoading(false);
     });
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (_event === 'PASSWORD_RECOVERY') setRecovering(true);
+      if (_event === 'PASSWORD_RECOVERY') { try { sessionStorage.setItem(RESET_FLAG, '1'); } catch { /* ignore */ } setResetLinkError(false); setRecovering(true); }
       setSession(nextSession);
       setAuthLoading(false);
     });
@@ -602,9 +624,11 @@ function App() {
 
   if (authLoading) return <main className="auth-shell"><div className="auth-card"><Loader2 className="spin" size={24} /><span>Connecting to your field…</span></div></main>;
 
+  if (recovering && (resetLinkError || !session)) return <main className={`auth-shell theme-${theme}`}><div className="auth-card"><p className="eyebrow">OZONE PLAY / FIELD ACCESS</p><h1>That link expired</h1><p className="auth-copy">Email links only work once and expire after a while. Send yourself a new reset link, then open the newest email on this phone.</p><button className="primary-button full" onClick={() => { clearRecoveryFlag(); setRecovering(false); setResetLinkError(false); setAuthMode('forgot'); setAuthError(''); setShowAuth(true); }}>Send a new reset link</button><button className="auth-switch" onClick={() => { clearRecoveryFlag(); setRecovering(false); setResetLinkError(false); setShowAuth(false); }}>← Back to Ozone Play</button></div></main>;
+  if (session && recovering) return <NewPassword theme={theme} onDone={() => { clearRecoveryFlag(); setRecovering(false); }} />;
+
   if (!session && !showAuth) return <Landing onStart={() => { setAuthMode('signup'); setAuthError(''); setShowAuth(true); }} onSignIn={() => { setAuthMode('login'); setAuthError(''); setShowAuth(true); }} />;
 
-  if (session && recovering) return <NewPassword theme={theme} onDone={() => { setRecovering(false); window.history.replaceState(null, '', '/'); }} />;
   if (!session) return <main className={`auth-shell theme-${theme}`}><div className="auth-card"><img className="auth-mascot" src="/assets/Gemini_Generated_Image__(1).jpg" alt="Ozone Play field mascot" /><p className="eyebrow">OZONE PLAY / FIELD ACCESS</p>{authMode === 'forgot' ? <ForgotPassword initialEmail={authEmail} onBack={() => { setAuthMode('login'); setAuthError(''); }} /> : <><h1>{authMode === 'login' ? 'Welcome back, operator.' : 'Claim your field name.'}</h1><p className="auth-copy">Sign in to save your sparks, unlock live location, and keep every run tied to your account.</p><form onSubmit={handleAuth}>{authMode === 'signup' && <label>Field name (username)<input type="text" value={authUsername} onChange={(event) => setAuthUsername(event.target.value)} required minLength={3} maxLength={20} pattern="[A-Za-z0-9_.\-]+" title="3-20 letters, numbers, dots, dashes, or underscores" autoComplete="username" /></label>}<label>Email<input type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} required autoComplete="email" /></label><label>Password<input type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} required minLength={6} autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} /></label>{authError && <p className="auth-error">{authError}</p>}<button className="primary-button full" type="submit" disabled={authSubmitting}>{authSubmitting ? <Loader2 className="spin" size={16} /> : authMode === 'login' ? 'Enter Ozone Play' : 'Create account'}</button></form><button className="auth-switch" onClick={() => { setAuthMode(authMode === 'login' ? 'signup' : 'login'); setAuthError(''); }}>{authMode === 'login' ? 'New here? Create an account' : 'Already have an account? Sign in'}</button>{authMode === 'login' && <button className="auth-switch" style={{ marginTop: 8 }} onClick={() => { setAuthMode('forgot'); setAuthError(''); }}>Forgot password?</button>}</>}<button className="auth-switch" style={{ color: '#84939a', marginTop: 10 }} onClick={() => { setShowAuth(false); setAuthError(''); }}>← Back to Ozone Play overview</button></div></main>;
 
   return (
