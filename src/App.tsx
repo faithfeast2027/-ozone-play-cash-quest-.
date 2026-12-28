@@ -759,7 +759,7 @@ function App() {
       {showFloppy && <FloppyAngryBird character={activeCharacter} onClose={() => setShowFloppy(false)} onWalletUpdate={refreshWallet} />}
       {showBrawl && <StreetBrawl character={activeCharacter} onClose={() => setShowBrawl(false)} onWalletUpdate={refreshWallet} />}
       {showSling && <SlingRider character={activeCharacter} onClose={() => setShowSling(false)} onWalletUpdate={refreshWallet} />}
-      {showGrow && (GROW_PUBLIC || isAdmin) && <GrowWithMe onClose={() => setShowGrow(false)} onWalletUpdate={refreshWallet} />}
+      {showGrow && (GROW_PUBLIC || isAdmin) && <GrowWithMe onClose={() => setShowGrow(false)} onWalletUpdate={refreshWallet} isAdmin={isAdmin} />}
       {showHighway && <OzoneHighway character={activeCharacter} onClose={() => setShowHighway(false)} onWalletUpdate={refreshWallet} />}
       {showSplash && <SplashRush character={activeCharacter} onClose={() => setShowSplash(false)} onWalletUpdate={refreshWallet} />}
 

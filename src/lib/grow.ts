@@ -8,7 +8,7 @@ import { localDateKey } from '@/lib/progress';
 export type Kind = 'sunflower' | 'mango' | 'money' | 'herb' | 'puppy' | 'kitten' | 'bunny' | 'family';
 export type Group = 'plant' | 'pet' | 'family';
 export type CareAction = 'water' | 'play' | 'clean' | 'love';
-export type DayCare = { water?: number; play?: number; clean?: number; love?: number; treats?: number };
+export type DayCare = { water?: number; play?: number; clean?: number; love?: number; treats?: number; bonus?: number; done?: string[]; friend?: number };
 export type Grow = { id: string; kind: Kind; name: string; startedAt: string; care: Record<string, DayCare>; decor?: string };
 type Save = { grows: Grow[]; slots: number; owned: string[]; adult: boolean };
 
@@ -43,6 +43,8 @@ export const MAX_SLOTS = 3;
 export const SLOT_COST = 100;
 export const STEPS_PER_TREAT = 200;
 export const MAX_TREATS = 5;
+/** Extra growth a day can earn from surprises and care games (in growth days). Never sparks. */
+export const MAX_BONUS = 0.5;
 export const DECOR: { id: string; label: string; cost?: number; streak?: number }[] = [
   { id: 'none', label: 'Classic' },
   { id: 'sunny', label: 'Sunny day', streak: 3 },
@@ -125,6 +127,7 @@ export function growthDays(g: Grow) {
     else if (SIMULATING && !isToday) total += 1;
     else if (!isToday) total += 0.5;
     total += Math.min(MAX_TREATS, d?.treats ?? 0) * 0.05;
+    total += Math.min(MAX_BONUS, d?.bonus ?? 0) + Math.min(0.3, d?.friend ?? 0);
   }
   return Math.min(365, total);
 }
@@ -190,4 +193,43 @@ export async function stepsToday(): Promise<number> {
     const { data } = await supabase.from('walk_sessions').select('steps').gte('started_at', midnight.toISOString()).limit(50);
     return (data ?? []).reduce((a: number, r: { steps: number | null }) => a + (r.steps ?? 0), 0);
   } catch { return 0; }
+}
+
+// ---- round 2: bonus growth from surprises + care games, renaming, friend waters (all on this phone)
+export function didToday(g: Grow, key: string) { return (todayCare(g).done ?? []).includes(key); }
+/** Records a once-a-day event (surprise or care game) and adds a little bonus growth (capped per day). */
+export function addBonus(id: string, key: string, amount: number) {
+  const k = localDateKey(new Date(now()));
+  let added = 0;
+  patch(id, (g) => {
+    const d = g.care[k] ?? {}; const done = d.done ?? [];
+    if (done.includes(key)) return g;
+    const b = d.bonus ?? 0; added = Math.max(0, Math.min(MAX_BONUS - b, amount));
+    return { ...g, care: { ...g.care, [k]: { ...d, done: [...done, key], bonus: b + added } } };
+  });
+  return added;
+}
+export function renameGrow(id: string, name: string) { const n = name.replace(/[<>]/g, '').trim().slice(0, 18); if (n) patch(id, (g) => ({ ...g, name: n })); }
+/** Friends who watered your garden today add a small boost (capped). */
+export function setFriendWaters(id: string, count: number) {
+  const k = localDateKey(new Date(now()));
+  patch(id, (g) => { const d = g.care[k] ?? {}; const f = Math.min(0.3, count * 0.1); if ((d.friend ?? 0) === f) return g; return { ...g, care: { ...g.care, [k]: { ...d, friend: f } } }; });
+}
+
+export type Surprise = 'bugs' | 'thirsty' | 'walk' | 'hungry' | 'firststeps';
+export const SURPRISE_TEXT: Record<Surprise, { title: string; hint: string }> = {
+  bugs: { title: 'Bugs on the leaves!', hint: 'Squish them all before time runs out.' },
+  thirsty: { title: 'Thirsty day!', hint: 'Drag the watering can onto it, fast.' },
+  walk: { title: 'Wants a walk!', hint: 'Hold the walk button until the path is done.' },
+  hungry: { title: 'Snack attack!', hint: 'Tap the treats to catch them before they drop.' },
+  firststeps: { title: 'First steps!', hint: 'Cheer the baby on: tap each step as it happens.' },
+};
+function hash(str: string) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+/** One surprise some days (about 3 in 4), picked from the date so it is the same all day. */
+export function surpriseFor(g: Grow): Surprise | null {
+  const h = hash(g.id + localDateKey(new Date(now())));
+  if (h % 4 === 0 || dayNumber(g) === 1) return null;
+  const grp = KINDS[g.kind].group; const gd = growthDays(g);
+  const list: Surprise[] = grp === 'plant' ? ['bugs', 'thirsty'] : grp === 'pet' ? ['walk', 'hungry'] : gd >= 60 && gd < 300 ? ['firststeps', 'walk'] : ['walk', 'hungry'];
+  return list[(h >> 3) % list.length];
 }

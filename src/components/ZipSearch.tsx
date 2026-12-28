@@ -31,6 +31,7 @@ export function ZipSearchBox({ onFound, onClose }: { onFound: (p: MapPlace) => v
     setBusy(false);
     if (!r.ok) { setErr(MSG[r.reason]); return; }
     inputRef.current?.blur();
+    try { const z = (r.place.zip || zip).trim(); if (/^\d{5}$/.test(z)) localStorage.setItem('ozone_last_zip', z); } catch { /* ignore */ }
     onFound(r.place);
   };
 

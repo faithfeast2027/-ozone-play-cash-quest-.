@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { ArrowLeft, X, Plus, Share2, Sprout, PawPrint, Home, Footprints, Flame, Lock, Trash2, Sparkles } from 'lucide-react';
+import { ArrowLeft, X, Plus, Share2, Sprout, PawPrint, Home, Footprints, Flame, Lock, Trash2, Sparkles, Users, Flower2, Gift, Pencil } from 'lucide-react';
 import {
-  KINDS, CARE_LABEL, STAGES, DECOR, MAX_SLOTS, SLOT_COST, STEPS_PER_TREAT, MAX_TREATS, SIMULATING,
+  KINDS, STAGES, DECOR, MAX_SLOTS, SLOT_COST, STEPS_PER_TREAT, MAX_TREATS, SIMULATING,
   getGrowState, subscribeGrow, setAdult, startGrow, removeGrow, care, giveTreat, setDecor, buySlot, buyDecor,
   dayNumber, growthDays, stageLabel, nextStage, streak, mood, moodWord, todayCare, decorUnlocked, stepsToday,
+  addBonus, didToday, renameGrow, surpriseFor, setFriendWaters, SURPRISE_TEXT,
   type Kind, type Grow, type CareAction, type Group,
 } from '@/lib/grow';
+import { GrowStage, SurpriseGame, CareGame, CARE_GAMES, type CareGameId } from '@/components/GrowPlay';
+import { GrowTogether, FriendsGardens } from '@/components/GrowSocial';
+import { GROW_TOGETHER_PUBLIC, GROW_FRIENDS_PUBLIC, myVisitsToday } from '@/lib/growTogether';
+import { flowerOrderLink } from '@/lib/flowerOrder';
 import { growSvg } from '@/lib/growArt';
 import { sfx, haptic } from '@/lib/sfx';
 import '@/grow.css';
@@ -16,11 +21,10 @@ import '@/grow.css';
  */
 export const GROW_PUBLIC = true;
 
-type Props = { onClose: () => void; onWalletUpdate?: () => void };
-type View = { v: 'list' } | { v: 'pick' } | { v: 'grow'; id: string };
+type Props = { onClose: () => void; onWalletUpdate?: () => void; isAdmin?: boolean };
+type View = { v: 'list' } | { v: 'pick' } | { v: 'grow'; id: string } | { v: 'together' } | { v: 'friends' };
 
 const GROUP_ICON: Record<Group, typeof Sprout> = { plant: Sprout, pet: PawPrint, family: Home };
-const ACTIONS: CareAction[] = ['water', 'play', 'clean', 'love'];
 
 function Art({ g, size = 260 }: { g: Grow; size?: number }) {
   const html = useMemo(() => growSvg(g.kind, growthDays(g), mood(g), g.decor ?? 'none', size), [g, size]);
@@ -49,19 +53,23 @@ async function shareCard(g: Grow) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
-export default function GrowWithMe({ onClose, onWalletUpdate }: Props) {
+export default function GrowWithMe({ onClose, onWalletUpdate, isAdmin = false }: Props) {
+  const showTogether = GROW_TOGETHER_PUBLIC || isAdmin; const showFriends = GROW_FRIENDS_PUBLIC || isAdmin;
+  const [visits, setVisits] = useState<{ waters: number; cheers: { username: string; emoji: string }[] } | null>(null);
   const st = useSyncExternalStore(subscribeGrow, getGrowState);
   const [view, setView] = useState<View>(() => (getGrowState().grows.length ? { v: 'list' } : { v: 'pick' }));
   const [steps, setSteps] = useState(0);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { stepsToday().then(setSteps); }, []);
+  useEffect(() => { if (!showFriends) return; myVisitsToday().then((v) => { setVisits(v); if (v.waters) getGrowState().grows.forEach((g) => setFriendWaters(g.id, v.waters)); }).catch(() => {}); }, [showFriends]);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 3200); return () => clearTimeout(t); }, [msg]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
 
   const visible = st.grows.filter((g) => !KINDS[g.kind].adult || st.adult);
   const current = view.v === 'grow' ? st.grows.find((g) => g.id === view.id) : undefined;
   const back = () => setView(view.v === 'list' || (view.v === 'pick' && !st.grows.length) ? (onClose(), view) : { v: 'list' });
+  const [game, setGame] = useState<{ type: 'surprise' } | { type: 'care'; id: CareGameId } | null>(null);
 
   const run = async (f: () => Promise<void>, ok: string) => { if (busy) return; setBusy(true); try { await f(); setMsg(ok); onWalletUpdate?.(); } catch (e) { setMsg(e instanceof Error ? e.message : 'Something went wrong.'); } finally { setBusy(false); } };
 
@@ -91,6 +99,11 @@ export default function GrowWithMe({ onClose, onWalletUpdate }: Props) {
           ) : st.slots < MAX_SLOTS ? (
             <button className="grow-add" disabled={busy} onClick={() => run(buySlot, 'New spot unlocked!')}><Lock size={16} /> Unlock another spot · {SLOT_COST} sparks</button>
           ) : <p className="grow-note">All {MAX_SLOTS} spots in use.</p>}
+          {(showTogether || showFriends) && <div className="grow-social-row">
+            {showTogether && <button className="grow-social" onClick={() => setView({ v: 'together' })}><Users size={18} /> Grow Together{!GROW_TOGETHER_PUBLIC && <small>admin test</small>}</button>}
+            {showFriends && <button className="grow-social" onClick={() => setView({ v: 'friends' })}><Flower2 size={18} /> Friends' gardens{!GROW_FRIENDS_PUBLIC && <small>admin test</small>}</button>}
+          </div>}
+          {visits && (visits.waters > 0 || visits.cheers.length > 0) && <p className="grow-visits">{visits.waters > 0 && `💧 ${visits.waters} friend${visits.waters > 1 ? 's' : ''} watered your garden today. `}{visits.cheers.slice(0, 6).map((c, i) => <span key={i}>{c.emoji} {c.username} </span>)}</p>}
           <p className="grow-note">Your grows are saved on this phone. Sparks here are only spent, never cashed out.</p>
         </section>
       )}
@@ -98,13 +111,26 @@ export default function GrowWithMe({ onClose, onWalletUpdate }: Props) {
       {view.v === 'pick' && <Picker adult={st.adult} onAdult={setAdult} full={st.grows.length >= st.slots} onPick={(k, name) => { try { const g = startGrow(k, name); sfx.coin(); haptic(20); setView({ v: 'grow', id: g.id }); } catch (e) { setMsg(e instanceof Error ? e.message : 'Could not start.'); } }} />}
 
       {view.v === 'grow' && current && (KINDS[current.kind].adult && !st.adult ? <p className="grow-note">This grow is hidden. Check the 21+ box to see it.</p> : (
-        <GrowView g={current} steps={steps} busy={busy}
-          onCare={(a) => { care(current.id, a); sfx.coin(); haptic(15); }}
+        <GrowView g={current} steps={steps} busy={busy} onGame={(gm) => setGame(gm)}
+          onCare={(a) => { care(current.id, a); }}
           onTreat={() => { giveTreat(current.id, Math.floor(steps / STEPS_PER_TREAT)); sfx.coin(); haptic(15); }}
           onDecor={(id) => { if (decorUnlocked(id, current)) setDecor(current.id, id); else { const d = DECOR.find((x) => x.id === id); if (d?.cost) run(async () => { await buyDecor(id); setDecor(current.id, id); }, `${d.label} unlocked!`); else setMsg(`Keep a ${d?.streak}-day streak to unlock ${d?.label}.`); } }}
           onShare={() => shareCard(current)}
           onRemove={() => { if (confirm(`Let ${current.name} go? This can't be undone.`)) { removeGrow(current.id); setView({ v: 'list' }); } }}
         />
+      ))}
+
+      {view.v === 'together' && <GrowTogether adult={st.adult} onMsg={setMsg} />}
+      {view.v === 'friends' && <FriendsGardens grows={st.grows} adult={st.adult} onMsg={setMsg} />}
+
+      {game && current && (game.type === 'surprise' ? (
+        <SurpriseGame type={surpriseFor(current)!} onEnd={(won) => { addBonus(current.id, 'surprise', won ? 0.25 : 0); setGame(null); setMsg(won ? 'Surprise caught! Bonus growth.' : 'New surprise tomorrow.'); }} />
+      ) : (
+        <CareGame id={game.id} group={KINDS[current.kind].group} kind={current.kind} onEnd={(_s, won) => {
+          const id = game.id; const grp = KINDS[current.kind].group;
+          if (won) { const act: CareAction = id === 'rain' ? 'water' : id === 'rhythm' ? (grp === 'plant' ? 'play' : 'water') : grp === 'plant' ? 'love' : 'play'; care(current.id, act); const add = addBonus(current.id, `game:${id}`, 0.15); setMsg(add > 0 ? 'Bonus growth earned!' : 'Nice! Bonus already earned today.'); }
+          setGame(null);
+        }} />
       ))}
 
       {msg && <div className="grow-toast" role="status">{msg}</div>}
@@ -145,23 +171,32 @@ function Picker({ adult, onAdult, full, onPick }: { adult: boolean; onAdult: (v:
   );
 }
 
-function GrowView({ g, steps, busy, onCare, onTreat, onDecor, onShare, onRemove }: { g: Grow; steps: number; busy: boolean; onCare: (a: CareAction) => void; onTreat: () => void; onDecor: (id: string) => void; onShare: () => void; onRemove: () => void }) {
+function GrowView({ g, steps, busy, onCare, onTreat, onDecor, onShare, onRemove, onGame }: { g: Grow; steps: number; busy: boolean; onCare: (a: CareAction) => void; onTreat: () => void; onDecor: (id: string) => void; onShare: () => void; onRemove: () => void; onGame: (gm: { type: 'surprise' } | { type: 'care'; id: CareGameId }) => void }) {
+  const [renaming, setRenaming] = useState(false); const [nm, setNm] = useState(g.name);
+  const sur = surpriseFor(g); const surDone = didToday(g, 'surprise');
+  const flower = flowerOrderLink(g.kind, growthDays(g));
   const group = KINDS[g.kind].group;
   const today = todayCare(g); const m = mood(g); const gd = growthDays(g); const nx = nextStage(g); const sk = streak(g);
   const treatsEarned = Math.min(MAX_TREATS, Math.floor(steps / STEPS_PER_TREAT)); const treatsUsed = today.treats ?? 0;
   const pct = Math.round((gd / 365) * 100);
   return (
     <section className="grow-body grow-detail">
-      <div className="grow-day"><b>Day {dayNumber(g)}</b><span>{g.name} · {stageLabel(g)}</span></div>
-      <div className="grow-stage-wrap"><Art g={g} size={260} /></div>
+      <div className="grow-day"><b>Day {dayNumber(g)}</b>{renaming ? (
+        <span className="grow-rename"><input value={nm} maxLength={18} autoFocus onChange={(e) => setNm(e.target.value.replace(/[<>]/g, ''))} /><button className="grow-chip on" onClick={() => { renameGrow(g.id, nm); setRenaming(false); }}>Save</button></span>
+      ) : <button className="grow-name-btn" onClick={() => { setNm(g.name); setRenaming(true); }}>{g.name} <Pencil size={12} /> · {stageLabel(g)}</button>}</div>
+      {sur && !surDone && <button className="grow-surprise" onClick={() => onGame({ type: 'surprise' })}><Gift size={18} /><span><b>Surprise! {SURPRISE_TEXT[sur].title}</b><small>Catch it in time for bonus growth</small></span></button>}
+      <div className="grow-stage-wrap"><GrowStage key={g.id} kind={g.kind} group={group} gdays={gd} mood={m} decor={g.decor ?? 'none'} name={g.name}
+        done={{ water: (today.water ?? 0) > 0, play: (today.play ?? 0) > 0, clean: (today.clean ?? 0) > 0, love: (today.love ?? 0) > 0 }} onCare={onCare} /></div>
       <div className="grow-stats">
         <span className={m < 45 ? 'grow-sad' : ''}>{moodWord(m, group)}</span>
         <span><Flame size={14} /> {sk}-day streak</span>
       </div>
       <div className="grow-bar" aria-label={`${pct}% grown`}><i style={{ width: `${Math.max(2, pct)}%` }} /></div>
       <p className="grow-note">{pct}% grown{nx ? ` · next: ${nx[group]} around growth day ${nx.at}` : ' · fully grown!'}</p>
-      <div className="grow-actions">
-        {ACTIONS.map((a) => { const done = (today[a] ?? 0) > 0; return <button key={a} className={`grow-act${done ? ' done' : ''}`} disabled={done} onClick={() => onCare(a)}>{done ? '✓ ' : ''}{CARE_LABEL[group][a]}</button>; })}
+      {flower && <div className="grow-flower"><a className="grow-primary" href={flower.url} target="_blank" rel="noopener noreferrer">Send the real one 💐</a><small>Opens {flower.label}'s site. Ozone may earn a commission.</small></div>}
+      <h3 className="grow-h3">Care games · 20 seconds</h3>
+      <div className="grow-games">
+        {CARE_GAMES.map((cg) => { const got = didToday(g, `game:${cg.id}`); return <button key={cg.id} className="grow-game-card" onClick={() => onGame({ type: 'care', id: cg.id })}>{cg.icon}<b>{cg.title(group, g.kind)}</b><small>{got ? '✓ Bonus earned today · play again' : 'Bonus growth once a day'}</small></button>; })}
       </div>
       <button className="grow-treat" disabled={busy || treatsUsed >= treatsEarned} onClick={onTreat}>
         <Footprints size={16} /> {group === 'plant' ? 'Extra water' : 'Treat'} from walking · {Math.max(0, treatsEarned - treatsUsed)} left

@@ -33,8 +33,11 @@ function pot(decor: string) {
 // p = 0..1 overall progress toward day 365
 function plant(kind: Kind, p: number, m: number, decor: string) {
   const droop = m < 45 ? 14 : 0;
-  const h = 6 + p * 150; // stem height above soil
-  const base = 206; const top = base - h;
+  let h = 6 + p * 150; // stem height above soil
+  const base = 206; let top = base - h;
+  if (kind === 'sunflower' && p > 0.45) top = Math.max(top, 1.9 * (8 + (p - 0.45) * 50) + 8); // keep the bloom inside the frame
+  if ((kind === 'mango' || kind === 'money') && p > 0.2) top = Math.max(top, 14 + p * 70 + 8); // keep the whole canopy inside the frame
+  h = base - top;
   let s = pot(decor);
   if (p < 0.012) return s + '<ellipse cx="140" cy="200" rx="9" ry="6" fill="#7a4a24"/><path d="M140 196q2-6 6-7" stroke="#6bd06b" stroke-width="2" fill="none"/>';
   const trunk = kind === 'mango' || kind === 'money';
@@ -86,7 +89,7 @@ function pet(kind: Kind, p: number, m: number) {
   const feet = `<ellipse cx="${cx - bodyR * 0.5}" cy="${ground - 3}" rx="${bodyR * 0.3}" ry="${6 * s}" fill="${dark}"/><ellipse cx="${cx + bodyR * 0.5}" cy="${ground - 3}" rx="${bodyR * 0.3}" ry="${6 * s}" fill="${dark}"/>`;
   const nose = kind === 'puppy' ? `<ellipse cx="${cx}" cy="${hy + headR * 0.25}" rx="${4 * s}" ry="${3 * s}" fill="#1a1030"/>` : `<path d="M${cx - 3 * s} ${hy + headR * 0.2}h${6 * s}l${-3 * s} ${3 * s}z" fill="#ff7fa8"/>`;
   const collar = p > 0.5 ? `<rect x="${cx - headR * 0.7}" y="${hy + headR * 0.8}" width="${headR * 1.4}" height="${5 * s}" rx="2" fill="#ff4fd8"/><circle cx="${cx}" cy="${hy + headR * 0.8 + 8 * s}" r="${3.5 * s}" fill="#ffd84d"/>` : '';
-  return tail + `<ellipse cx="${cx}" cy="${cy}" rx="${bodyR}" ry="${bodyR * 0.9}" fill="${col}"/>` + feet + ears + `<circle cx="${cx}" cy="${hy}" r="${headR}" fill="${col}"/>` + face(cx, hy - headR * 0.1, s * 1.1, m) + nose + collar;
+  return `<g class="g-tail">${tail}</g>` + `<ellipse cx="${cx}" cy="${cy}" rx="${bodyR}" ry="${bodyR * 0.9}" fill="${col}"/>` + feet + ears + `<circle cx="${cx}" cy="${hy}" r="${headR}" fill="${col}"/>` + face(cx, hy - headR * 0.1, s * 1.1, m) + nose + collar;
 }
 
 function person(x: number, ground: number, h: number, shirt: string, skin: string, m: number, bump = false) {
@@ -104,6 +107,7 @@ function family(p: number, m: number) {
   if (p > 0.5) s += `<rect x="${hx + hw * 0.15}" y="${g - hh - 4}" width="16" height="16" fill="#ffe27a" opacity=".8"/><rect x="${hx + hw * 0.7}" y="${g - hh - 4}" width="16" height="16" fill="#ffe27a" opacity=".8"/>`;
   const skinA = '#8d5524'; const skinB = '#c68642';
   s += person(92, g, 96, '#5fe0ff', skinA, m);
+  s += `<g class="g-wave"><path d="M106 186 L122 162" stroke="#5fe0ff" stroke-width="8" stroke-linecap="round"/><circle cx="123" cy="160" r="5" fill="${skinA}"/></g>`;
   s += person(150, g, 90, '#ff4fd8', skinB, m, p < 0.08 || (p > 0.78 && p < 0.82));
   if (p >= 0.08 && p < 0.25) s += `<ellipse cx="172" cy="${g - 50}" rx="13" ry="10" fill="#fff"/><circle cx="178" cy="${g - 58}" r="8" fill="${skinA}"/>`; // baby in arms
   else if (p >= 0.25) { const kh = 22 + Math.min(1, (p - 0.25) / 0.6) * 38; s += person(200, g, kh, '#ffd84d', '#a86b3c', m); }
@@ -115,5 +119,6 @@ function family(p: number, m: number) {
 export function growSvg(kind: Kind, growthDays: number, moodVal: number, decor = 'none', size = 280) {
   const p = Math.max(0, Math.min(1, growthDays / 365));
   const body = kind === 'family' ? family(p, moodVal) : kind === 'puppy' || kind === 'kitten' || kind === 'bunny' ? pet(kind, p, moodVal) : plant(kind, p, moodVal, decor);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 280" width="${size}" height="${size}">${sky(decor)}${body}</svg>`;
+  const grp = kind === 'family' ? 'family' : kind === 'puppy' || kind === 'kitten' || kind === 'bunny' ? 'pet' : 'plant';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 280" width="${size}" height="${size}">${sky(decor)}<g class="g-body g-${grp}">${body}</g></svg>`;
 }
