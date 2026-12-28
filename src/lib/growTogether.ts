@@ -7,8 +7,8 @@ import type { CareAction, Kind, Grow } from '@/lib/grow';
 import { KINDS } from '@/lib/grow';
 
 /** OFF SWITCHES. Admin always sees both for testing. */
-export const GROW_TOGETHER_PUBLIC = false;
-export const GROW_FRIENDS_PUBLIC = false; // needs the friends migration first
+export const GROW_TOGETHER_PUBLIC = true;
+export const GROW_FRIENDS_PUBLIC = true;
 
 export const CHEERS = ['🌱', '💧', '❤️', '🔥', '👏', '⏰'] as const;
 export type Cheer = (typeof CHEERS)[number];
@@ -71,7 +71,7 @@ export function myDoneToday(care: CareRow[], uid: string | null) {
 
 // ---- Friends' gardens (needs the friends migration)
 export type ShowGrow = { kind: Kind; name: string; gdays: number; mood: number; decor: string; day: number };
-export type FriendGarden = { user_id: string; username: string; grows: ShowGrow[]; wateredToday: boolean };
+export type FriendGarden = { user_id: string; username: string; gardenName?: string | null; grows: ShowGrow[]; wateredToday: boolean };
 export async function setShowcase(visible: boolean, grows: ShowGrow[]) {
   const uid = await myUserId(); if (!uid) throw new Error('Sign in first.');
   const safe = grows.filter((g) => !KINDS[g.kind].adult).slice(0, 3); // weed grows are never shown to friends
@@ -85,13 +85,13 @@ export async function friendGardens(): Promise<FriendGarden[]> {
   if (!ids.length) return [];
   const today = localDateKey(new Date());
   const [{ data: show }, { data: prof }, { data: mine }] = await Promise.all([
-    supabase.from('grow_showcase').select('user_id, snapshot').in('user_id', ids).eq('visible', true),
+    supabase.from('grow_showcase').select('*').in('user_id', ids).eq('visible', true),
     supabase.from('profiles').select('id, username').in('id', ids),
     supabase.from('grow_visits').select('to_user').eq('from_user', uid).eq('day', today).eq('kind', 'water'),
   ]);
   const names = Object.fromEntries((prof ?? []).map((p: { id: string; username: string | null }) => [p.id, p.username || 'Player']));
   const watered = new Set((mine ?? []).map((v: { to_user: string }) => v.to_user));
-  return (show ?? []).map((s: { user_id: string; snapshot: ShowGrow[] }) => ({ user_id: s.user_id, username: names[s.user_id] ?? 'Player', grows: (s.snapshot ?? []).filter((g) => !KINDS[g.kind]?.adult), wateredToday: watered.has(s.user_id) }));
+  return (show ?? []).map((s: { user_id: string; snapshot: ShowGrow[]; garden_name?: string | null }) => ({ user_id: s.user_id, username: names[s.user_id] ?? 'Player', gardenName: s.garden_name ?? null, grows: (s.snapshot ?? []).filter((g) => !KINDS[g.kind]?.adult), wateredToday: watered.has(s.user_id) }));
 }
 export async function visitFriend(to: string, kind: 'water' | 'cheer', emoji?: Cheer) {
   const { error } = await supabase.from('grow_visits').insert({ to_user: to, kind, emoji: emoji ?? null, day: localDateKey(new Date()) });
@@ -106,4 +106,17 @@ export async function myVisitsToday(): Promise<{ waters: number; cheers: { usern
   let names: Record<string, string> = {};
   if (ids.length) { const { data: p } = await supabase.from('profiles').select('id, username').in('id', ids); names = Object.fromEntries((p ?? []).map((r: { id: string; username: string | null }) => [r.id, r.username || 'Player'])); }
   return { waters: rows.filter((r) => r.kind === 'water').length, cheers: rows.filter((r) => r.kind === 'cheer' && r.emoji).map((r) => ({ username: names[r.from_user] ?? 'Player', emoji: r.emoji! })) };
+}
+
+/** Rename for shared grows + garden names need grow_rename_DRAFT_not_applied.sql. Flip to true once it has run. */
+export const GROW_RENAME_DB = false;
+export async function renameShared(id: string, name: string) {
+  const n = name.replace(/[<>]/g, '').trim().slice(0, 18); if (!n) throw new Error('Pick a name (1-18 letters).');
+  await rpc<null>('grow_rename', { p_grow: id, p_name: n });
+}
+export async function setGardenName(name: string) {
+  const uid = await myUserId(); if (!uid) throw new Error('Sign in first.');
+  const n = name.replace(/[<>]/g, '').trim().slice(0, 24) || null;
+  const { error } = await supabase.from('grow_showcase').upsert({ user_id: uid, garden_name: n, updated_at: new Date().toISOString() });
+  if (error) throw new Error('Could not save your garden name.');
 }

@@ -233,3 +233,22 @@ export function surpriseFor(g: Grow): Surprise | null {
   const list: Surprise[] = grp === 'plant' ? ['bugs', 'thirsty'] : grp === 'pet' ? ['walk', 'hungry'] : gd >= 60 && gd < 300 ? ['firststeps', 'walk'] : ['walk', 'hungry'];
   return list[(h >> 3) % list.length];
 }
+
+/** Name ideas shown prefilled when starting a grow (player can change it). */
+export const NAME_IDEAS: Record<Kind, string[]> = {
+  sunflower: ['Sunny', 'Goldie', 'Sunshine', 'Big Bloom'],
+  mango: ['Mango Joe', 'Sweetie', 'Island Tree', 'Juicy'],
+  money: ['Lucky', 'Bag Tree', 'Rich Leaf', 'Bread'],
+  herb: ['Greenie', 'Leafy', 'Big Green', 'Kush Kid'],
+  puppy: ['Buddy', 'Bella', 'Rocky', 'Coco'],
+  kitten: ['Whiskers', 'Mittens', 'Luna', 'Shadow'],
+  bunny: ['Hop', 'Cotton', 'Thumper', 'Snowball'],
+  family: ['The Fam', 'Our House', 'Team Us', 'Love Crew'],
+};
+export function nameIdea(kind: Kind, avoid?: string) {
+  const list = NAME_IDEAS[kind].filter((n) => n !== avoid);
+  return list[Math.floor(Math.random() * list.length)] ?? KINDS[kind].label;
+}
+/** True when the player never picked a name (still the plain kind label). */
+export const needsName = (kind: Kind, name: string) => name.trim().toLowerCase() === KINDS[kind].label.toLowerCase();
+export const cleanName = (s: string) => s.replace(/[<>]/g, '').slice(0, 18);

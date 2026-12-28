@@ -1,6 +1,8 @@
 // Grow Together + Friends' gardens screens. Preset emoji only, no free text (Ozone has no age gate).
 import { useCallback, useEffect, useState } from 'react';
-import { Users, Copy, LogIn, Plus, Droplets, RefreshCw } from 'lucide-react';
+import { Users, Copy, LogIn, Plus, Droplets, RefreshCw, Pencil, Shuffle } from 'lucide-react';
+import { nameIdea, cleanName } from '@/lib/grow';
+import { RenameBox } from '@/components/GrowWithMe';
 import { KINDS, dayNumber, growthDays, mood, stageLabel, streak, moodWord, type Kind, type Grow, type CareAction } from '@/lib/grow';
 import { growSvg } from '@/lib/growArt';
 import { localDateKey } from '@/lib/progress';
@@ -8,7 +10,7 @@ import { sfx, haptic } from '@/lib/sfx';
 import { GrowStage } from '@/components/GrowPlay';
 import {
   CHEERS, createShared, joinShared, listShared, sharedDetail, careShared, cheerShared, leaveShared, sharedAsGrow, caredToday, myDoneToday, myUserId,
-  friendGardens, visitFriend, setShowcase, type Shared, type CareRow, type Member, type FriendGarden, type Cheer,
+  friendGardens, visitFriend, setShowcase, GROW_RENAME_DB, renameShared, setGardenName, type Shared, type CareRow, type Member, type FriendGarden, type Cheer,
 } from '@/lib/growTogether';
 
 const ACT_EMOJI: Record<string, string> = { water: '💧', play: '⚽', clean: '🧽', love: '💖' };
@@ -36,13 +38,13 @@ export function GrowTogether({ adult, onMsg }: { adult: boolean; onMsg: (m: stri
         </button>
       ))}
       {mode === 'home' && <div className="grow-social-row">
-        <button className="grow-social" onClick={() => setMode('new')}><Plus size={18} /> Start one</button>
+        <button className="grow-social" onClick={() => { setName(nameIdea(kind)); setMode('new'); }}><Plus size={18} /> Start one</button>
         <button className="grow-social" onClick={() => setMode('join')}><LogIn size={18} /> Join with code</button>
       </div>}
       {mode === 'new' && <div className="grow-start">
-        <label>What to grow<select value={kind} onChange={(e) => setKind(e.target.value as Kind)}>{kinds.map((k) => <option key={k} value={k}>{KINDS[k].label}</option>)}</select></label>
-        <label>Name it<input value={name} maxLength={18} placeholder={KINDS[kind].label} onChange={(e) => setName(e.target.value.replace(/[<>]/g, ''))} /></label>
-        <button className="grow-primary" disabled={busy} onClick={() => go(async () => { const s = await createShared(kind, name, adult); sfx.coin(); haptic(20); setMode('home'); setOpen(s); })}>Create + get invite code</button>
+        <label>What to grow<select value={kind} onChange={(e) => { setKind(e.target.value as Kind); setName(nameIdea(e.target.value as Kind)); }}>{kinds.map((k) => <option key={k} value={k}>{KINDS[k].label}</option>)}</select></label>
+        <label>Name your grow<span className="grow-name-row"><input value={name} maxLength={18} placeholder={KINDS[kind].label} onChange={(e) => setName(cleanName(e.target.value))} /><button type="button" className="grow-icon-btn" aria-label="Another name idea" onClick={() => setName(nameIdea(kind, name))}><Shuffle size={18} /></button></span><small className="grow-name-hint">{name.trim() ? `${name.trim().length}/18` : 'Type a name (1-18 letters)'}</small></label>
+        <button className="grow-primary" disabled={busy || !name.trim()} onClick={() => go(async () => { const s = await createShared(kind, name, adult); sfx.coin(); haptic(20); setMode('home'); setOpen(s); })}>Create + get invite code</button>
         <button className="grow-ghost-wide" onClick={() => setMode('home')}>Cancel</button>
       </div>}
       {mode === 'join' && <div className="grow-start">
@@ -58,6 +60,7 @@ export function GrowTogether({ adult, onMsg }: { adult: boolean; onMsg: (m: stri
 function SharedView({ s, onBack, onMsg }: { s: Shared; onBack: () => void; onMsg: (m: string) => void }) {
   const [d, setD] = useState<{ members: Member[]; care: CareRow[] } | null>(null);
   const [uid, setUid] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false); const [nm, setNm] = useState(s.name);
   const load = useCallback(() => { sharedDetail(s.id).then(setD).catch(() => onMsg('Could not load. Pull to refresh.')); }, [s.id, onMsg]);
   useEffect(() => { load(); myUserId().then(setUid); const t = setInterval(load, 20000); return () => clearInterval(t); }, [load]);
   if (!d) return <section className="grow-body"><p className="grow-note">Loading…</p></section>;
@@ -72,7 +75,8 @@ function SharedView({ s, onBack, onMsg }: { s: Shared; onBack: () => void; onMsg
   };
   return (
     <section className="grow-body grow-detail">
-      <div className="grow-day"><b>Day {dayNumber(g)}</b><span>{s.name} · {stageLabel(g)} · together</span></div>
+      <div className="grow-day"><b>Day {dayNumber(g)}</b>{renaming ? <RenameBox initial={nm} kind={s.kind} onSave={async (n) => { try { await renameShared(s.id, n); setNm(n); setRenaming(false); onMsg('Name saved for everyone!'); } catch (e) { onMsg(e instanceof Error ? e.message : 'Could not rename.'); } }} onCancel={() => setRenaming(false)} />
+        : <span className="grow-name-line"><span>{nm} · {stageLabel(g)} · together</span>{GROW_RENAME_DB ? <button className="grow-rename-chip" onClick={() => setRenaming(true)}><Pencil size={13} /> Rename</button> : <button className="grow-rename-chip" disabled title="Coming soon"><Pencil size={13} /> Rename · soon</button>}</span>}</div>
       <div className="grow-stage-wrap"><GrowStage key={s.id} kind={s.kind} group={grp} gdays={gd} mood={m} decor="none" name={s.name} done={mine} onCare={doCare} /></div>
       <div className="grow-stats"><span>{moodWord(m, grp)}</span><span>🔥 {streak(g)}-day shared streak</span></div>
       <h3 className="grow-h3">Who cared today</h3>
@@ -89,6 +93,8 @@ function SharedView({ s, onBack, onMsg }: { s: Shared; onBack: () => void; onMsg
 
 export function FriendsGardens({ grows, adult, onMsg }: { grows: Grow[]; adult: boolean; onMsg: (m: string) => void }) {
   const [list, setList] = useState<FriendGarden[] | null>(null);
+  const [gRen, setGRen] = useState(false);
+  const [gName, setGName] = useState<string>(() => { try { return localStorage.getItem('ozone_grow_garden') ?? ''; } catch { return ''; } });
   const [show, setShow] = useState<boolean>(() => { try { return localStorage.getItem('ozone_grow_show') === '1'; } catch { return false; } });
   const load = useCallback(() => { friendGardens().then(setList).catch(() => { setList([]); onMsg("Friends' gardens aren't ready yet."); }); }, [onMsg]);
   useEffect(load, [load]);
@@ -103,10 +109,12 @@ export function FriendsGardens({ grows, adult, onMsg }: { grows: Grow[]; adult: 
   return (
     <section className="grow-body">
       <h2 className="grow-h2">Friends' gardens</h2>
+      {GROW_RENAME_DB && (gRen ? <RenameBox label="Name your garden" max={24} initial={gName} onSave={async (n) => { try { await setGardenName(n); setGName(n); try { localStorage.setItem('ozone_grow_garden', n); } catch { /* ignore */ } setGRen(false); onMsg('Garden name saved!'); } catch (e) { onMsg(e instanceof Error ? e.message : 'Could not save.'); } }} onCancel={() => setGRen(false)} />
+        : <span className="grow-name-line"><span>{gName ? `My garden: ${gName}` : 'Your garden has no name yet'}</span><button className="grow-rename-chip" onClick={() => setGRen(true)}><Pencil size={13} /> {gName ? 'Rename' : 'Name it'}</button></span>)}
       <label className="grow-check"><input type="checkbox" checked={show} onChange={(e) => toggle(e.target.checked)} /> <span>Show my garden to friends <small>(weed grows are never shown)</small></span></label>
       {list === null ? <p className="grow-note">Loading…</p> : !list.length ? <p className="grow-note">No friends' gardens yet. Add friends in Ozone, and ask them to switch on "Show my garden".</p> : list.map((f) => (
         <div key={f.user_id} className="grow-friend">
-          <b>{f.username}'s garden</b>
+          <b>{f.gardenName ? `${f.gardenName} · ${f.username}` : `${f.username}'s garden`}</b>
           <div className="grow-friend-grows">{f.grows.map((g, i) => <span key={i}><span className="grow-art" style={{ width: 92, height: 92 }} dangerouslySetInnerHTML={{ __html: growSvg(g.kind, g.gdays, g.mood, g.decor, 92) }} /><small>{g.name} · Day {g.day}</small></span>)}</div>
           <div className="grow-friend-acts">
             <button className="grow-chip" disabled={f.wateredToday} onClick={async () => { try { await visitFriend(f.user_id, 'water'); sfx.pop(); haptic([12, 40, 12]); onMsg(`You watered ${f.username}'s garden!`); load(); } catch (e) { onMsg(e instanceof Error ? e.message : 'Could not visit.'); } }}><Droplets size={13} /> {f.wateredToday ? 'Watered today' : 'Water'}</button>

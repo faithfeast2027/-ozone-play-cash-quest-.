@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { ArrowLeft, X, Plus, Share2, Sprout, PawPrint, Home, Footprints, Flame, Lock, Trash2, Sparkles, Users, Flower2, Gift, Pencil, Palette } from 'lucide-react';
+import { ArrowLeft, X, Plus, Share2, Sprout, PawPrint, Home, Footprints, Flame, Lock, Trash2, Sparkles, Users, Flower2, Gift, Pencil, Palette, Shuffle, Check } from 'lucide-react';
 import {
   KINDS, STAGES, DECOR, MAX_SLOTS, SLOT_COST, STEPS_PER_TREAT, MAX_TREATS, SIMULATING,
   getGrowState, subscribeGrow, setAdult, startGrow, removeGrow, care, giveTreat, setDecor, buySlot, buyDecor,
   dayNumber, growthDays, stageLabel, nextStage, streak, mood, moodWord, todayCare, decorUnlocked, stepsToday,
-  addBonus, didToday, renameGrow, surpriseFor, setFriendWaters, SURPRISE_TEXT,
+  addBonus, didToday, renameGrow, nameIdea, needsName, cleanName, surpriseFor, setFriendWaters, SURPRISE_TEXT,
   type Kind, type Grow, type CareAction, type Group,
 } from '@/lib/grow';
 import { GrowStage, SurpriseGame, CareGame, CARE_GAMES, type CareGameId } from '@/components/GrowPlay';
@@ -64,6 +64,7 @@ export default function GrowWithMe({ onClose, onWalletUpdate, isAdmin = false }:
   const [busy, setBusy] = useState(false);
   const [theme, setTheme] = useState<GrowThemeId>(getGrowTheme);
   const [themeOpen, setThemeOpen] = useState(false);
+  const [listRename, setListRename] = useState<string | null>(null);
   const pickTheme = (id: GrowThemeId) => { setTheme(id); saveGrowTheme(id); setThemeOpen(false); haptic(10); };
   useEffect(() => { stepsToday().then(setSteps); }, []);
   useEffect(() => { if (!showFriends) return; myVisitsToday().then((v) => { setVisits(v); if (v.waters) getGrowState().grows.forEach((g) => setFriendWaters(g.id, v.waters)); }).catch(() => {}); }, [showFriends]);
@@ -96,10 +97,14 @@ export default function GrowWithMe({ onClose, onWalletUpdate, isAdmin = false }:
           {visible.map((g) => {
             const m = mood(g); const G = GROUP_ICON[KINDS[g.kind].group];
             return (
-              <button key={g.id} className="grow-row" onClick={() => setView({ v: 'grow', id: g.id })}>
+              <div key={g.id} className="grow-row-wrap">
+              {listRename === g.id ? <RenameBox initial={g.name} kind={g.kind} onSave={(n) => { renameGrow(g.id, n); setListRename(null); setMsg('Name saved!'); }} onCancel={() => setListRename(null)} /> : <>
+              <button className="grow-row" onClick={() => setView({ v: 'grow', id: g.id })}>
                 <Art g={g} size={74} />
                 <span className="grow-row-main"><b>{g.name}</b><small><G size={13} /> Day {dayNumber(g)} · {stageLabel(g)}</small><small className={m < 45 ? 'grow-sad' : ''}>{moodWord(m, KINDS[g.kind].group)} · <Flame size={12} /> {streak(g)}</small></span>
               </button>
+              <button className="grow-rename-chip" onClick={() => setListRename(g.id)} aria-label={`Rename ${g.name}`}><Pencil size={13} /> Rename</button></>}
+              </div>
             );
           })}
           {st.grows.length < st.slots ? (
@@ -158,7 +163,7 @@ function Picker({ adult, onAdult, full, onPick }: { adult: boolean; onAdult: (v:
           <h3>{title}</h3>
           <div className="grow-grid">
             {(Object.keys(KINDS) as Kind[]).filter((k) => KINDS[k].group === g && (!KINDS[k].adult || adult)).map((k) => (
-              <button key={k} className={`grow-kind${sel === k ? ' on' : ''}`} onClick={() => { setSel(k); setName(''); }} aria-pressed={sel === k}>
+              <button key={k} className={`grow-kind${sel === k ? ' on' : ''}`} onClick={() => { setSel(k); setName(nameIdea(k)); }} aria-pressed={sel === k}>
                 <span className="grow-kind-art" dangerouslySetInnerHTML={{ __html: growSvg(k, 200, 90, 'none', 72) }} />
                 <b>{KINDS[k].label}</b><small>{KINDS[k].blurb}</small>
               </button>
@@ -171,8 +176,8 @@ function Picker({ adult, onAdult, full, onPick }: { adult: boolean; onAdult: (v:
       ))}
       {sel && (
         <div className="grow-start">
-          <label>Name it<input value={name} maxLength={18} placeholder={KINDS[sel].label} onChange={(e) => setName(e.target.value.replace(/[<>]/g, ''))} /></label>
-          <button className="grow-primary" disabled={full} onClick={() => onPick(sel, name)}><Sparkles size={16} /> {full ? 'All spots full' : 'Start growing · free'}</button>
+          <label>Name your grow<span className="grow-name-row"><input value={name} maxLength={18} placeholder={KINDS[sel].label} onChange={(e) => setName(cleanName(e.target.value))} /><button type="button" className="grow-icon-btn" aria-label="Another name idea" onClick={() => setName(nameIdea(sel, name))}><Shuffle size={18} /></button></span><small className="grow-name-hint">{name.trim() ? `${name.trim().length}/18 · you can rename it any time` : 'Type a name (1-18 letters)'}</small></label>
+          <button className="grow-primary" disabled={full || !name.trim()} onClick={() => onPick(sel, name)}><Sparkles size={16} /> {full ? 'All spots full' : 'Start growing · free'}</button>
         </div>
       )}
     </section>
@@ -180,7 +185,7 @@ function Picker({ adult, onAdult, full, onPick }: { adult: boolean; onAdult: (v:
 }
 
 function GrowView({ g, steps, busy, onCare, onTreat, onDecor, onShare, onRemove, onGame }: { g: Grow; steps: number; busy: boolean; onCare: (a: CareAction) => void; onTreat: () => void; onDecor: (id: string) => void; onShare: () => void; onRemove: () => void; onGame: (gm: { type: 'surprise' } | { type: 'care'; id: CareGameId }) => void }) {
-  const [renaming, setRenaming] = useState(false); const [nm, setNm] = useState(g.name);
+  const [renaming, setRenaming] = useState(false);
   const sur = surpriseFor(g); const surDone = didToday(g, 'surprise');
   const flower = flowerOrderLink(g.kind, growthDays(g));
   const group = KINDS[g.kind].group;
@@ -190,8 +195,9 @@ function GrowView({ g, steps, busy, onCare, onTreat, onDecor, onShare, onRemove,
   return (
     <section className="grow-body grow-detail">
       <div className="grow-day"><b>Day {dayNumber(g)}</b>{renaming ? (
-        <span className="grow-rename"><input value={nm} maxLength={18} autoFocus onChange={(e) => setNm(e.target.value.replace(/[<>]/g, ''))} /><button className="grow-chip on" onClick={() => { renameGrow(g.id, nm); setRenaming(false); }}>Save</button></span>
-      ) : <button className="grow-name-btn" onClick={() => { setNm(g.name); setRenaming(true); }}>{g.name} <Pencil size={12} /> · {stageLabel(g)}</button>}</div>
+        <RenameBox initial={g.name} kind={g.kind} onSave={(n) => { renameGrow(g.id, n); setRenaming(false); }} onCancel={() => setRenaming(false)} />
+      ) : <span className="grow-name-line"><span>{g.name} · {stageLabel(g)}</span><button className="grow-rename-chip" onClick={() => setRenaming(true)}><Pencil size={13} /> Rename</button></span>}</div>
+      {!renaming && needsName(g.kind, g.name) && <button className="grow-name-prompt" onClick={() => setRenaming(true)}><Pencil size={16} /><span><b>Name your plot</b><small>Give your {KINDS[g.kind].label.toLowerCase()} a name. You can change it any time.</small></span></button>}
       {sur && !surDone && <button className="grow-surprise" onClick={() => onGame({ type: 'surprise' })}><Gift size={18} /><span><b>Surprise! {SURPRISE_TEXT[sur].title}</b><small>Catch it in time for bonus growth</small></span></button>}
       <div className="grow-stage-wrap"><GrowStage key={g.id} kind={g.kind} group={group} gdays={gd} mood={m} decor={g.decor ?? 'none'} name={g.name}
         done={{ water: (today.water ?? 0) > 0, play: (today.play ?? 0) > 0, clean: (today.clean ?? 0) > 0, love: (today.love ?? 0) > 0 }} onCare={onCare} /></div>
@@ -221,5 +227,19 @@ function GrowView({ g, steps, busy, onCare, onTreat, onDecor, onShare, onRemove,
       <p className="grow-note">Miss a day and it gets {group === 'plant' ? 'droopy' : 'sad'}, but it never dies. Come back and it bounces back.</p>
       <p className="grow-note grow-roadmap">{STAGES.map((s) => `${s.at === 0 ? 'Day 1' : `Day ${s.at}`}: ${s[group]}`).join(' · ')}</p>
     </section>
+  );
+}
+
+export function RenameBox({ initial, kind, onSave, onCancel, max = 18, label = 'Name your grow' }: { initial: string; kind?: Kind; onSave: (n: string) => void; onCancel: () => void; max?: number; label?: string }) {
+  const [v, setV] = useState(initial);
+  const ok = v.trim().length > 0;
+  return (
+    <div className="grow-rename-box">
+      <label>{label}<span className="grow-name-row">
+        <input value={v} maxLength={max} autoFocus onChange={(e) => setV(e.target.value.replace(/[<>]/g, '').slice(0, max))} onKeyDown={(e) => { if (e.key === 'Enter' && ok) onSave(v.trim()); }} />
+        {kind && <button type="button" className="grow-icon-btn" aria-label="Another name idea" onClick={() => setV(nameIdea(kind, v))}><Shuffle size={18} /></button>}
+      </span></label>
+      <div className="grow-rename-acts"><button className="grow-chip on" disabled={!ok} onClick={() => onSave(v.trim())}><Check size={13} /> Save</button><button className="grow-chip" onClick={onCancel}>Cancel</button><small>{v.trim().length}/{max}</small></div>
+    </div>
   );
 }
