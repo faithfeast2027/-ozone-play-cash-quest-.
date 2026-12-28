@@ -10,7 +10,7 @@ import {
 import { GrowStage, SurpriseGame, CareGame, CARE_GAMES, type CareGameId } from '@/components/GrowPlay';
 import { GrowTogether, FriendsGardens } from '@/components/GrowSocial';
 import { GROW_TOGETHER_PUBLIC, GROW_FRIENDS_PUBLIC, myVisitsToday } from '@/lib/growTogether';
-import { flowerOrderLink } from '@/lib/flowerOrder';
+import { flowerOrderLink, FLOWER_KINDS } from '@/lib/flowerOrder';
 import { growSvg } from '@/lib/growArt';
 import { sfx, haptic } from '@/lib/sfx';
 import { GROW_THEMES, getGrowTheme, saveGrowTheme, type GrowThemeId } from '@/lib/growTheme';
@@ -207,6 +207,7 @@ function GrowView({ g, steps, busy, onCare, onTreat, onDecor, onShare, onRemove,
       </div>
       <div className="grow-bar" aria-label={`${pct}% grown`}><i style={{ width: `${Math.max(2, pct)}%` }} /></div>
       <p className="grow-note">{pct}% grown{nx ? ` · next: ${nx[group]} around growth day ${nx.at}` : ' · fully grown!'}</p>
+      {!flower && FLOWER_KINDS.includes(g.kind) && <div className="grow-flower"><button className="grow-primary" disabled style={{ opacity: 0.6, cursor: 'default' }}>Order real flowers 💐 · coming soon</button><small>Grow it to full bloom and send real flowers to someone you love.</small></div>}
       {flower && <div className="grow-flower"><a className="grow-primary" href={flower.url} target="_blank" rel="noopener noreferrer">Send the real one 💐</a><small>Opens {flower.label}'s site. Ozone may earn a commission.</small></div>}
       <h3 className="grow-h3">Care games · 20 seconds</h3>
       <div className="grow-games">
