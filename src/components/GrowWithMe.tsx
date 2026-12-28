@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { ArrowLeft, X, Plus, Share2, Sprout, PawPrint, Home, Footprints, Flame, Lock, Trash2, Sparkles, Users, Flower2, Gift, Pencil } from 'lucide-react';
+import { ArrowLeft, X, Plus, Share2, Sprout, PawPrint, Home, Footprints, Flame, Lock, Trash2, Sparkles, Users, Flower2, Gift, Pencil, Palette } from 'lucide-react';
 import {
   KINDS, STAGES, DECOR, MAX_SLOTS, SLOT_COST, STEPS_PER_TREAT, MAX_TREATS, SIMULATING,
   getGrowState, subscribeGrow, setAdult, startGrow, removeGrow, care, giveTreat, setDecor, buySlot, buyDecor,
@@ -13,6 +13,7 @@ import { GROW_TOGETHER_PUBLIC, GROW_FRIENDS_PUBLIC, myVisitsToday } from '@/lib/
 import { flowerOrderLink } from '@/lib/flowerOrder';
 import { growSvg } from '@/lib/growArt';
 import { sfx, haptic } from '@/lib/sfx';
+import { GROW_THEMES, getGrowTheme, saveGrowTheme, type GrowThemeId } from '@/lib/growTheme';
 import '@/grow.css';
 
 /**
@@ -61,6 +62,9 @@ export default function GrowWithMe({ onClose, onWalletUpdate, isAdmin = false }:
   const [steps, setSteps] = useState(0);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [theme, setTheme] = useState<GrowThemeId>(getGrowTheme);
+  const [themeOpen, setThemeOpen] = useState(false);
+  const pickTheme = (id: GrowThemeId) => { setTheme(id); saveGrowTheme(id); setThemeOpen(false); haptic(10); };
   useEffect(() => { stepsToday().then(setSteps); }, []);
   useEffect(() => { if (!showFriends) return; myVisitsToday().then((v) => { setVisits(v); if (v.waters) getGrowState().grows.forEach((g) => setFriendWaters(g.id, v.waters)); }).catch(() => {}); }, [showFriends]);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 3200); return () => clearTimeout(t); }, [msg]);
@@ -74,12 +78,16 @@ export default function GrowWithMe({ onClose, onWalletUpdate, isAdmin = false }:
   const run = async (f: () => Promise<void>, ok: string) => { if (busy) return; setBusy(true); try { await f(); setMsg(ok); onWalletUpdate?.(); } catch (e) { setMsg(e instanceof Error ? e.message : 'Something went wrong.'); } finally { setBusy(false); } };
 
   return (
-    <div className="grow-shell" role="dialog" aria-label="Grow With Me">
+    <div className="grow-shell" role="dialog" aria-label="Grow With Me" data-gtheme={theme}>
       <header className="grow-top">
         <button className="grow-icon-btn" onClick={back} aria-label="Back"><ArrowLeft size={20} /></button>
         <div className="grow-title"><small>OZONE PLAY</small><b>Grow With Me</b></div>
+        <button className={`grow-icon-btn${themeOpen ? ' on' : ''}`} onClick={() => setThemeOpen((o) => !o)} aria-label="Color theme" aria-expanded={themeOpen}><Palette size={20} /></button>
         <button className="grow-icon-btn" onClick={onClose} aria-label="Close"><X size={20} /></button>
       </header>
+      {themeOpen && <div className="grow-themes" role="radiogroup" aria-label="Color theme">
+        {GROW_THEMES.map((t) => <button key={t.id} role="radio" aria-checked={theme === t.id} className={`grow-theme${theme === t.id ? ' on' : ''}`} onClick={() => pickTheme(t.id)}><i style={{ background: t.swatch }} /><small>{t.label}</small></button>)}
+      </div>}
       {SIMULATING && <p className="grow-sim">Test build: time fast-forwarded. On the real app, growing takes real days.</p>}
 
       {view.v === 'list' && (

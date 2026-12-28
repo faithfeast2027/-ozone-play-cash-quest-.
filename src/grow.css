@@ -164,3 +164,40 @@
 .grow-friend-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .grow-h2 svg { vertical-align: -3px; }
 @media (prefers-reduced-motion: reduce) { .grow-stage svg *, .grow-fx, .grow-mess, .grow-surprise, .grow-bug { animation: none !important; } }
+/* ---- color themes (Grow screens only; default "night" = original look) ---- */
+.grow-themes { flex: 0 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,.08); background: rgba(0,0,0,.22); }
+.grow-theme { display: flex; align-items: center; gap: 7px; min-height: 44px; min-width: 0; padding: 6px 8px; border-radius: 13px; border: 2px solid rgba(255,255,255,.12); background: rgba(255,255,255,.06); color: inherit; cursor: pointer; text-align: left; }
+.grow-theme i { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
+.grow-theme small { min-width: 0; font: 800 12px var(--rounded, system-ui, sans-serif); line-height: 1.15; overflow-wrap: anywhere; }
+.grow-theme.on { border-color: var(--g-gold, #ffd84d); }
+.grow-icon-btn.on { border-color: var(--g-gold, #ffd84d); color: var(--g-gold, #ffd84d); }
+.grow-shell[data-gtheme="sunrise"] { --g-bg: linear-gradient(180deg, #2a0f1f, #5a1e2e 55%, #a8452a); --g-panel: #3d1526; --g-accent: #ffb36b; --g-accent-soft: rgba(255,179,107,.16); --g-accent-line: rgba(255,179,107,.5); --g-gold: #ffe16b; --g-add: linear-gradient(135deg, #ffc46b, #ff7a59); --g-add-ink: #2a0a05; --g-arena: linear-gradient(180deg, #6a2433, #2c1222); }
+.grow-shell[data-gtheme="ocean"] { --g-bg: linear-gradient(180deg, #031a2b, #06344d 60%, #0b5068); --g-panel: #062a40; --g-accent: #5fe0ff; --g-accent-soft: rgba(95,224,255,.14); --g-accent-line: rgba(95,224,255,.5); --g-gold: #ffe27a; --g-add: linear-gradient(135deg, #7cf0ff, #3aa0ff); --g-add-ink: #031a2b; --g-arena: linear-gradient(180deg, #0b3d5c, #08283d); }
+.grow-shell[data-gtheme="candy"] { --g-bg: linear-gradient(180deg, #2e0833, #5e1158 55%, #93206f); --g-panel: #431040; --g-accent: #ff9be0; --g-accent-soft: rgba(255,155,224,.16); --g-accent-line: rgba(255,155,224,.55); --g-gold: #fff07a; --g-add: linear-gradient(135deg, #ffc2ec, #ff6bc8); --g-add-ink: #3a0a3d; --g-arena: linear-gradient(180deg, #6b1a66, #3a0d3e); }
+.grow-shell[data-gtheme="forest"] { --g-bg: linear-gradient(180deg, #06150c, #0f2a17 60%, #1c4024); --g-panel: #10291a; --g-accent: #a6f58a; --g-accent-soft: rgba(166,245,138,.14); --g-accent-line: rgba(166,245,138,.5); --g-gold: #ffd84d; --g-add: linear-gradient(135deg, #c8f59a, #5cc46a); --g-add-ink: #082010; --g-arena: linear-gradient(180deg, #1d4a2a, #0c2414); }
+.grow-shell[data-gtheme="redgold"] { --g-bg: linear-gradient(180deg, #0f0405, #2a0a0c 55%, #4f0e14); --g-panel: #2a0b0d; --g-accent: #ffcf4d; --g-accent-soft: rgba(255,207,77,.14); --g-accent-line: rgba(255,207,77,.5); --g-gold: #ffcf4d; --g-add: linear-gradient(135deg, #ff5a4d, #b8121f); --g-add-ink: #fff; --g-arena: linear-gradient(180deg, #4a1015, #1c0607); }
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) { background: var(--g-bg); }
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-title small,
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-h3,
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-group h3,
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-visits { color: var(--g-accent); }
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-day b,
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-chip.on,
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-invite b,
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-score,
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-game-top span { color: var(--g-gold); }
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-chip.on { border-color: var(--g-gold); }
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-add { background: var(--g-add); color: var(--g-add-ink); }
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-kind.on { border-color: var(--g-accent); background: var(--g-accent-soft); }
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-check input { accent-color: var(--g-accent); }
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-start { background: var(--g-panel); border-color: var(--g-accent-line); }
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-start select { background: var(--g-panel); }
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-game { background: var(--g-panel); }
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-arena { background: var(--g-arena); }
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-bar i,
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-path i { background: linear-gradient(90deg, var(--g-accent), var(--g-gold)); }
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-act.done,
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-tool.done,
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-who span.on,
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-seek button.hit { background: var(--g-accent-soft); border-color: var(--g-accent-line); color: var(--g-accent); }
+.grow-shell[data-gtheme]:not([data-gtheme="night"]) .grow-ring-target { border-color: var(--g-accent); box-shadow: 0 0 24px var(--g-accent-soft); }
