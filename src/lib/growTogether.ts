@@ -109,7 +109,7 @@ export async function myVisitsToday(): Promise<{ waters: number; cheers: { usern
 }
 
 /** Rename for shared grows + garden names need grow_rename_DRAFT_not_applied.sql. Flip to true once it has run. */
-export const GROW_RENAME_DB = false;
+export const GROW_RENAME_DB = true;
 export async function renameShared(id: string, name: string) {
   const n = name.replace(/[<>]/g, '').trim().slice(0, 18); if (!n) throw new Error('Pick a name (1-18 letters).');
   await rpc<null>('grow_rename', { p_grow: id, p_name: n });
