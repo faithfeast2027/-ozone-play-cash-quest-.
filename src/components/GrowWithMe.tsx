@@ -1,0 +1,182 @@
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { ArrowLeft, X, Plus, Share2, Sprout, PawPrint, Home, Footprints, Flame, Lock, Trash2, Sparkles } from 'lucide-react';
+import {
+  KINDS, CARE_LABEL, STAGES, DECOR, MAX_SLOTS, SLOT_COST, STEPS_PER_TREAT, MAX_TREATS, SIMULATING,
+  getGrowState, subscribeGrow, setAdult, startGrow, removeGrow, care, giveTreat, setDecor, buySlot, buyDecor,
+  dayNumber, growthDays, stageLabel, nextStage, streak, mood, moodWord, todayCare, decorUnlocked, stepsToday,
+  type Kind, type Grow, type CareAction, type Group,
+} from '@/lib/grow';
+import { growSvg } from '@/lib/growArt';
+import { sfx, haptic } from '@/lib/sfx';
+import '@/grow.css';
+
+/**
+ * Grow With Me: raise a plant, pet or family in real calendar time (about a year to full grown).
+ * PUBLIC FLAG: set to false to hide the home card from everyone except the admin (fast off switch).
+ */
+export const GROW_PUBLIC = true;
+
+type Props = { onClose: () => void; onWalletUpdate?: () => void };
+type View = { v: 'list' } | { v: 'pick' } | { v: 'grow'; id: string };
+
+const GROUP_ICON: Record<Group, typeof Sprout> = { plant: Sprout, pet: PawPrint, family: Home };
+const ACTIONS: CareAction[] = ['water', 'play', 'clean', 'love'];
+
+function Art({ g, size = 260 }: { g: Grow; size?: number }) {
+  const html = useMemo(() => growSvg(g.kind, growthDays(g), mood(g), g.decor ?? 'none', size), [g, size]);
+  return <div className="grow-art" style={{ width: size, height: size }} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+async function shareCard(g: Grow) {
+  const W = 1080; const H = 1350;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'); if (!x) return;
+  const grd = x.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, '#120a2e'); grd.addColorStop(1, '#3a1560'); x.fillStyle = grd; x.fillRect(0, 0, W, H);
+  const img = new Image();
+  await new Promise<void>((res) => { img.onload = () => res(); img.onerror = () => res(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(growSvg(g.kind, growthDays(g), mood(g), g.decor ?? 'none', 840)); });
+  x.drawImage(img, 120, 230, 840, 840);
+  x.textAlign = 'center'; x.fillStyle = '#ffd84d'; x.font = '900 120px system-ui, sans-serif'; x.fillText(`Day ${dayNumber(g)}`, W / 2, 175);
+  x.fillStyle = '#fff'; x.font = '800 64px system-ui, sans-serif'; x.fillText(g.name, W / 2, 1150);
+  x.fillStyle = 'rgba(255,255,255,.75)'; x.font = '600 44px system-ui, sans-serif'; x.fillText(`${stageLabel(g)} · ${streak(g)}-day streak`, W / 2, 1215);
+  x.fillStyle = '#5fe0ff'; x.font = '800 40px system-ui, sans-serif'; x.fillText('Grow With Me on Ozone Play · ozonecashquest.io', W / 2, 1300);
+  const blob: Blob | null = await new Promise((r) => c.toBlob(r, 'image/png'));
+  if (!blob) return;
+  const file = new File([blob], `grow-day-${dayNumber(g)}.png`, { type: 'image/png' });
+  const nav = navigator as Navigator & { canShare?: (d: unknown) => boolean };
+  try {
+    if (nav.canShare && nav.canShare({ files: [file] })) { await nav.share({ files: [file], title: 'Grow With Me', text: `Day ${dayNumber(g)} with ${g.name} on Ozone Play` }); return; }
+  } catch { return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+export default function GrowWithMe({ onClose, onWalletUpdate }: Props) {
+  const st = useSyncExternalStore(subscribeGrow, getGrowState);
+  const [view, setView] = useState<View>(() => (getGrowState().grows.length ? { v: 'list' } : { v: 'pick' }));
+  const [steps, setSteps] = useState(0);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { stepsToday().then(setSteps); }, []);
+  useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 3200); return () => clearTimeout(t); }, [msg]);
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
+
+  const visible = st.grows.filter((g) => !KINDS[g.kind].adult || st.adult);
+  const current = view.v === 'grow' ? st.grows.find((g) => g.id === view.id) : undefined;
+  const back = () => setView(view.v === 'list' || (view.v === 'pick' && !st.grows.length) ? (onClose(), view) : { v: 'list' });
+
+  const run = async (f: () => Promise<void>, ok: string) => { if (busy) return; setBusy(true); try { await f(); setMsg(ok); onWalletUpdate?.(); } catch (e) { setMsg(e instanceof Error ? e.message : 'Something went wrong.'); } finally { setBusy(false); } };
+
+  return (
+    <div className="grow-shell" role="dialog" aria-label="Grow With Me">
+      <header className="grow-top">
+        <button className="grow-icon-btn" onClick={back} aria-label="Back"><ArrowLeft size={20} /></button>
+        <div className="grow-title"><small>OZONE PLAY</small><b>Grow With Me</b></div>
+        <button className="grow-icon-btn" onClick={onClose} aria-label="Close"><X size={20} /></button>
+      </header>
+      {SIMULATING && <p className="grow-sim">Test build: time fast-forwarded. On the real app, growing takes real days.</p>}
+
+      {view.v === 'list' && (
+        <section className="grow-body">
+          <p className="grow-lead">Check in every day. Real days, real growth. About a year to full grown.</p>
+          {visible.map((g) => {
+            const m = mood(g); const G = GROUP_ICON[KINDS[g.kind].group];
+            return (
+              <button key={g.id} className="grow-row" onClick={() => setView({ v: 'grow', id: g.id })}>
+                <Art g={g} size={74} />
+                <span className="grow-row-main"><b>{g.name}</b><small><G size={13} /> Day {dayNumber(g)} · {stageLabel(g)}</small><small className={m < 45 ? 'grow-sad' : ''}>{moodWord(m, KINDS[g.kind].group)} · <Flame size={12} /> {streak(g)}</small></span>
+              </button>
+            );
+          })}
+          {st.grows.length < st.slots ? (
+            <button className="grow-add" onClick={() => setView({ v: 'pick' })}><Plus size={18} /> Start a new grow</button>
+          ) : st.slots < MAX_SLOTS ? (
+            <button className="grow-add" disabled={busy} onClick={() => run(buySlot, 'New spot unlocked!')}><Lock size={16} /> Unlock another spot · {SLOT_COST} sparks</button>
+          ) : <p className="grow-note">All {MAX_SLOTS} spots in use.</p>}
+          <p className="grow-note">Your grows are saved on this phone. Sparks here are only spent, never cashed out.</p>
+        </section>
+      )}
+
+      {view.v === 'pick' && <Picker adult={st.adult} onAdult={setAdult} full={st.grows.length >= st.slots} onPick={(k, name) => { try { const g = startGrow(k, name); sfx.coin(); haptic(20); setView({ v: 'grow', id: g.id }); } catch (e) { setMsg(e instanceof Error ? e.message : 'Could not start.'); } }} />}
+
+      {view.v === 'grow' && current && (KINDS[current.kind].adult && !st.adult ? <p className="grow-note">This grow is hidden. Check the 21+ box to see it.</p> : (
+        <GrowView g={current} steps={steps} busy={busy}
+          onCare={(a) => { care(current.id, a); sfx.coin(); haptic(15); }}
+          onTreat={() => { giveTreat(current.id, Math.floor(steps / STEPS_PER_TREAT)); sfx.coin(); haptic(15); }}
+          onDecor={(id) => { if (decorUnlocked(id, current)) setDecor(current.id, id); else { const d = DECOR.find((x) => x.id === id); if (d?.cost) run(async () => { await buyDecor(id); setDecor(current.id, id); }, `${d.label} unlocked!`); else setMsg(`Keep a ${d?.streak}-day streak to unlock ${d?.label}.`); } }}
+          onShare={() => shareCard(current)}
+          onRemove={() => { if (confirm(`Let ${current.name} go? This can't be undone.`)) { removeGrow(current.id); setView({ v: 'list' }); } }}
+        />
+      ))}
+
+      {msg && <div className="grow-toast" role="status">{msg}</div>}
+    </div>
+  );
+}
+
+function Picker({ adult, onAdult, full, onPick }: { adult: boolean; onAdult: (v: boolean) => void; full: boolean; onPick: (k: Kind, name: string) => void }) {
+  const [sel, setSel] = useState<Kind | null>(null);
+  const [name, setName] = useState('');
+  const groups: { g: Group; title: string }[] = [{ g: 'plant', title: 'Plants' }, { g: 'pet', title: 'Pets' }, { g: 'family', title: 'Family' }];
+  return (
+    <section className="grow-body">
+      <h2 className="grow-h2">What do you want to grow?</h2>
+      {groups.map(({ g, title }) => (
+        <div key={g} className="grow-group">
+          <h3>{title}</h3>
+          <div className="grow-grid">
+            {(Object.keys(KINDS) as Kind[]).filter((k) => KINDS[k].group === g && (!KINDS[k].adult || adult)).map((k) => (
+              <button key={k} className={`grow-kind${sel === k ? ' on' : ''}`} onClick={() => { setSel(k); setName(''); }} aria-pressed={sel === k}>
+                <span className="grow-kind-art" dangerouslySetInnerHTML={{ __html: growSvg(k, 200, 90, 'none', 72) }} />
+                <b>{KINDS[k].label}</b><small>{KINDS[k].blurb}</small>
+              </button>
+            ))}
+          </div>
+          {g === 'plant' && (
+            <label className="grow-check"><input type="checkbox" checked={adult} onChange={(e) => { onAdult(e.target.checked); if (!e.target.checked && sel && KINDS[sel].adult) setSel(null); }} /> <span>I'm 21 or older <small>(shows the weed plant)</small></span></label>
+          )}
+        </div>
+      ))}
+      {sel && (
+        <div className="grow-start">
+          <label>Name it<input value={name} maxLength={18} placeholder={KINDS[sel].label} onChange={(e) => setName(e.target.value.replace(/[<>]/g, ''))} /></label>
+          <button className="grow-primary" disabled={full} onClick={() => onPick(sel, name)}><Sparkles size={16} /> {full ? 'All spots full' : 'Start growing · free'}</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function GrowView({ g, steps, busy, onCare, onTreat, onDecor, onShare, onRemove }: { g: Grow; steps: number; busy: boolean; onCare: (a: CareAction) => void; onTreat: () => void; onDecor: (id: string) => void; onShare: () => void; onRemove: () => void }) {
+  const group = KINDS[g.kind].group;
+  const today = todayCare(g); const m = mood(g); const gd = growthDays(g); const nx = nextStage(g); const sk = streak(g);
+  const treatsEarned = Math.min(MAX_TREATS, Math.floor(steps / STEPS_PER_TREAT)); const treatsUsed = today.treats ?? 0;
+  const pct = Math.round((gd / 365) * 100);
+  return (
+    <section className="grow-body grow-detail">
+      <div className="grow-day"><b>Day {dayNumber(g)}</b><span>{g.name} · {stageLabel(g)}</span></div>
+      <div className="grow-stage-wrap"><Art g={g} size={260} /></div>
+      <div className="grow-stats">
+        <span className={m < 45 ? 'grow-sad' : ''}>{moodWord(m, group)}</span>
+        <span><Flame size={14} /> {sk}-day streak</span>
+      </div>
+      <div className="grow-bar" aria-label={`${pct}% grown`}><i style={{ width: `${Math.max(2, pct)}%` }} /></div>
+      <p className="grow-note">{pct}% grown{nx ? ` · next: ${nx[group]} around growth day ${nx.at}` : ' · fully grown!'}</p>
+      <div className="grow-actions">
+        {ACTIONS.map((a) => { const done = (today[a] ?? 0) > 0; return <button key={a} className={`grow-act${done ? ' done' : ''}`} disabled={done} onClick={() => onCare(a)}>{done ? '✓ ' : ''}{CARE_LABEL[group][a]}</button>; })}
+      </div>
+      <button className="grow-treat" disabled={busy || treatsUsed >= treatsEarned} onClick={onTreat}>
+        <Footprints size={16} /> {group === 'plant' ? 'Extra water' : 'Treat'} from walking · {Math.max(0, treatsEarned - treatsUsed)} left
+      </button>
+      <p className="grow-note">Every {STEPS_PER_TREAT} steps on Walk for Sparks today = 1 {group === 'plant' ? 'extra water' : 'treat'} (up to {MAX_TREATS}). Steps today: {steps.toLocaleString()}.</p>
+      <h3 className="grow-h3">Backgrounds</h3>
+      <div className="grow-decor">
+        {DECOR.map((d) => { const un = decorUnlocked(d.id, g); return <button key={d.id} className={`grow-chip${(g.decor ?? 'none') === d.id ? ' on' : ''}`} onClick={() => onDecor(d.id)}>{!un && <Lock size={12} />} {d.label}{!un && (d.cost ? ` · ${d.cost}` : ` · ${d.streak}-day`)}</button>; })}
+      </div>
+      <div className="grow-foot">
+        <button className="grow-primary" onClick={onShare}><Share2 size={16} /> Share Day {dayNumber(g)}</button>
+        <button className="grow-ghost" onClick={onRemove} aria-label="Let it go"><Trash2 size={16} /></button>
+      </div>
+      <p className="grow-note">Miss a day and it gets {group === 'plant' ? 'droopy' : 'sad'}, but it never dies. Come back and it bounces back.</p>
+      <p className="grow-note grow-roadmap">{STAGES.map((s) => `${s.at === 0 ? 'Day 1' : `Day ${s.at}`}: ${s[group]}`).join(' · ')}</p>
+    </section>
+  );
+}
